@@ -1,83 +1,47 @@
-# 🏏 Cricket Arcade Game 
+# Cricket Arcade
 
-An addictive, fast-paced cricket arcade game built with Phaser 3. Test your batting skills and challenge your friends!
+A one-minute cricket game for the browser: three overs, three wickets, 45 to win. From 1 December to 6 January, Santa bowls.
 
-![Game Preview](preview.png)
+**[Play it](https://element-bendr.github.io/cricket-arcade-game/)** on a phone or a computer.
 
-## 🎮 Play Now
+![Santa bowling to a batter in a snowy, floodlit cricket ground](preview.png)
 
-Play the game directly in your browser: [Play Cricket Arcade](https://your-username.github.io/cricket-arcade-game)
+## How to play
 
-## ✨ Features
+- Press **←** or **→**, or tap that half of the screen, to swing to that side.
+- Swing as the ball reaches the bat, on the side it comes to.
+- If the ball is far off to one side, leave it: a wide is a free run.
 
-- 🏏 Easy to learn, hard to master batting gameplay
-- 🎯 Dynamic ball physics and realistic collisions
-- 🌟 Particle effects and screen shake for impactful hits
-- 🔊 Immersive sound effects and audio feedback
-- 📱 Mobile-friendly with touch controls
-- 🏆 High score system with social sharing
-- 📈 Performance optimized for smooth gameplay
+| Your timing | Result |
+| --- | --- |
+| Within 0.05 s of perfect | Six |
+| Within 0.1 s | Four |
+| Within 0.14 s | Two runs |
+| Within 0.19 s | One run |
+| Any worse, or no swing | Bowled |
 
-## 🎯 How to Play
+If you pick the wrong side you're caught, unless your timing is perfect.
 
-1. Use LEFT/RIGHT arrow keys or mouse/touch to move the bat
-2. Time your shots perfectly to score runs
-3. Score boundaries for bonus points (4s and 6s)
-4. Avoid missing the ball - game over on first miss!
-5. Share your high score and challenge friends
+## How it's made
 
-## 🛠️ Development
+Plain JavaScript and one canvas. There are no libraries, images or sound files: the ground is drawn in code and every sound is made in the browser.
 
-### Prerequisites
-- Node.js (v14+)
-- npm (v6+)
+| File | Job |
+| --- | --- |
+| `src/rules.js` | The match rules, with no drawing, so they can be tested |
+| `src/scene.js` | Draws the ground, players and ball |
+| `src/sound.js` | Bat, crowd and sleigh bells |
+| `src/game.js` | Controls, timing and the scoreboard |
 
-### Local Setup
+## Run it yourself
+
+You need Python 3 to serve the files and Node.js 20 or newer for the tests.
+
 ```bash
-# Clone the repository
-git clone https://github.com/your-username/cricket-arcade-game.git
-
-# Navigate to project directory
-cd cricket-arcade-game
-
-# Install dependencies
-npm install
-
-# Start development server
-npm start
-
-# Build for production
-npm run build
+npm start   # then open http://localhost:8080
+npm test
 ```
 
-### 🚀 Deployment to GitHub Pages
+Add `?season=christmas` or `?season=normal` to the address to see either version on any day.
 
-1. Update `package.json` with your repository URL
-2. Run the deploy command:
-```bash
-npm run deploy
-```
-
-## 💡 Tips for High Scores
-
-- Watch the ball's trajectory carefully
-- Time your shots based on ball speed
-- Aim for boundaries to maximize points
-- Keep an eye on your positioning
-- Practice makes perfect!
-
-## 📝 License
-
-MIT License - feel free to use this code for your own projects!
-
-## 🤝 Contributing
-
-Pull requests are welcome! Feel free to contribute to make the game even better.
-
-## 🙏 Credits
-
-- Built with [Phaser 3](https://phaser.io/)
-- Sound effects created with Web Audio API
-- Inspired by classic cricket arcade games
-
-Enjoy the game! Don't forget to star ⭐ the repository if you like it!
+MIT licence.
