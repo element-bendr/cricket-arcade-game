@@ -1,0 +1,67 @@
+// Every sound is made in the browser, so there is nothing to download.
+
+let audio;
+let on = true;
+
+export const setSound = (value) => { on = value; };
+
+/** Browsers only allow sound after a key press or tap. */
+export function wakeSound() {
+  audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === "suspended") audio.resume();
+}
+
+function tone(frequency, start, length, volume, type = "sine") {
+  const wave = audio.createOscillator();
+  const gain = audio.createGain();
+  wave.type = type;
+  wave.frequency.value = frequency;
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  wave.connect(gain).connect(audio.destination);
+  wave.start(start);
+  wave.stop(start + length);
+}
+
+function noise(length, volume, frequency, rise = 0.005) {
+  const buffer = audio.createBuffer(1, audio.sampleRate * length, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  source.buffer = buffer;
+  filter.type = "bandpass";
+  filter.frequency.value = frequency;
+  const now = audio.currentTime;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + rise);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+  source.connect(filter).connect(gain).connect(audio.destination);
+  source.start();
+}
+
+const ready = () => on && audio;
+
+export function playHit(runs) {
+  if (!ready()) return;
+  noise(0.09, 0.5 + runs * 0.06, 1500);
+  tone(190, audio.currentTime, 0.1, 0.35, "triangle");
+}
+export const playCheer = (runs) => { if (ready()) noise(runs === 6 ? 2.2 : 1.3, runs === 6 ? 0.35 : 0.22, 900, 0.25); };
+export function playOut() {
+  if (!ready()) return;
+  noise(0.12, 0.4, 2600);
+  [330, 262, 196].forEach((f, i) => tone(f, audio.currentTime + 0.15 + i * 0.17, 0.3, 0.12, "triangle"));
+}
+/** "Jingle Bells" (James Pierpont, 1857), as sleigh-bell notes. */
+export function playJingle() {
+  if (!ready()) return;
+  const E = 659, G = 784, C = 523, D = 587;
+  let at = audio.currentTime + 0.1;
+  for (const [note, beats] of [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 3]]) {
+    tone(note * 2, at, 0.35, 0.09);
+    tone(note * 4, at, 0.2, 0.03);
+    at += beats * 0.17;
+  }
+}

@@ -1,44 +1,15 @@
 {
   "name": "cricket-arcade-game",
-  "version": "1.0.0",
-  "description": "A fast-paced cricket arcade game built with Phaser 3",
-  "main": "src/game.js",
-  "type": "module",
-  "scripts": {
-    "start": "http-server src -p 8080 -c-1",
-    "clean": "rimraf dist",
-    "make-dist": "mkdirp dist",
-    "copy-files": "copyfiles -u 1 \"src/**/*\" dist",
-    "build": "npm run clean && npm run make-dist && npm run copy-files",
-    "predeploy": "npm run build",
-    "deploy": "gh-pages -d dist",
-    "dev": "npm start"
-  },
-  "keywords": [
-    "cricket",
-    "arcade",
-    "game",
-    "phaser",
-    "html5"
-  ],
-  "author": "Your Name",
+  "version": "2.0.0",
+  "private": true,
+  "description": "A one-minute cricket game for the browser",
   "license": "MIT",
-  "dependencies": {
-    "phaser": "^3.60.0"
-  },
-  "devDependencies": {
-    "copyfiles": "^2.4.1",
-    "gh-pages": "^6.1.0",
-    "http-server": "^14.1.1",
-    "mkdirp": "^3.0.1",
-    "rimraf": "^5.0.5"
-  },
-  "homepage": "https://element-bendr.github.io/cricket-arcade-game",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/element-bendr/cricket-arcade-game.git"
-  },
-  "engines": {
-    "node": ">=16.0.0"
+  "type": "module",
+  "homepage": "https://element-bendr.github.io/cricket-arcade-game/",
+  "repository": "github:element-bendr/cricket-arcade-game",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "python3 -m http.server 8080 --directory src",
+    "test": "node --test"
   }
 }
