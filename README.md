@@ -1,6 +1,6 @@
 # Cricket Arcade
 
-A one-minute cricket game for the browser: three overs, three wickets, 45 to win. From 1 December to 6 January, Santa bowls.
+A one-minute cricket game for the browser: three overs, three wickets, 45 to win. Each over brings a different bowler, and from 1 December to 6 January Santa's team takes over.
 
 **[Play it](https://element-bendr.github.io/cricket-arcade-game/)** on a phone or a computer.
 
@@ -22,6 +22,16 @@ A one-minute cricket game for the browser: three overs, three wickets, 45 to win
 
 If you pick the wrong side you're caught, unless your timing is perfect.
 
+Reach 45 and you've won, but keep batting for your best score.
+
+## The bowlers
+
+| Over | In season | Rest of the year | Style |
+| --- | --- | --- | --- |
+| 1 | Twinkle the elf | Uncle Twirl | Slow spin. Nearly half the balls turn to the other side after the bounce |
+| 2 | Blitzen the reindeer | Thunder | Fast and straight, all the time |
+| 3 | Santa | The Fox | Fast, medium and slow balls with no warning, and more wides |
+
 ## How it's made
 
 Plain JavaScript and one canvas. There are no libraries, images or sound files: the ground is drawn in code and every sound is made in the browser.
@@ -29,8 +39,9 @@ Plain JavaScript and one canvas. There are no libraries, images or sound files: 
 | File | Job |
 | --- | --- |
 | `src/rules.js` | The match rules, with no drawing, so they can be tested |
+| `src/bowlers.js` | The bowlers' names and what they say |
 | `src/scene.js` | Draws the ground, players and ball |
-| `src/sound.js` | Bat, crowd and sleigh bells |
+| `src/sound.js` | Bat, crowd, bowler entrances and sleigh bells |
 | `src/game.js` | Controls, timing and the scoreboard |
 
 ## Run it yourself

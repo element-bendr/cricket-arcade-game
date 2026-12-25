@@ -145,47 +145,132 @@ export function createScene(canvas, christmas) {
     disc(c, x, y - size, size * 0.05, BULBS[0]);
   }
 
-  /** `arm` goes from 0 (run-up) to 1 (ball released). */
-  function drawBowler(arm) {
-    const z = 1.02 + (1 - arm) * 0.16, s = near(z), y = groundY(z);
-    const bob = arm < 1 && !still ? Math.abs(Math.sin(arm * 14)) * 9 : 0;
-    c.save();
-    c.translate(-26 * s, y - bob * s);
-    c.scale(s * 1.25, s * 1.25);
-    const suit = christmas ? "#c8202f" : "#2f6fd1";
-    c.lineCap = "round";
-    const limb = (width, colour, ...points) => {
-      c.strokeStyle = colour; c.lineWidth = width; c.beginPath();
-      points.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke();
-    };
-    const step = Math.sin(arm * 14) * 10;
-    limb(13, suit, [-6, -42], [-8 - step * 0.6, -10]);
-    limb(13, suit, [6, -42], [8 + step * 0.6, -10]);
-    limb(13, "#1a1f2b", [-9 - step * 0.6, -5], [-12 - step * 0.6, -4]);
-    limb(13, "#1a1f2b", [8 + step * 0.6, -5], [12 + step * 0.6, -4]);
-    limb(10, suit, [-15, -78], [-27, -58]);
-    const angle = -Math.PI * (0.1 + arm * 0.95);
-    const hand = [14 + Math.sin(-angle) * 32, -78 + Math.cos(angle) * 32];
-    limb(10, suit, [14, -78], hand);
-    disc(c, hand[0], hand[1], 5.5, christmas ? "#f4f7fb" : "#8d5a3b");
-    if (christmas) {
-      c.fillStyle = suit; c.beginPath(); c.ellipse(0, -60, 24, 29, 0, 0, 7); c.fill();
+  // Each bowler's build and colours. `face` draws everything from the neck up, around (0, -98).
+  const LOOKS = {
+    santa: { suit: "#c8202f", hand: "#f4f7fb", shoe: "#1a1f2b", width: 24, size: 1, face(c) {
       c.fillStyle = "#1a1f2b"; c.fillRect(-23, -54, 46, 7);
       c.fillStyle = "#ffd873"; c.fillRect(-5, -56, 10, 11);
       disc(c, 0, -98, 14, "#e8b993");
       c.fillStyle = "#f4f7fb"; c.beginPath(); c.ellipse(0, -89, 16, 14, 0, 0, Math.PI); c.fill();
       c.fillRect(-16, -93, 32, 5);
       disc(c, 0, -96, 2.8, "#d9614f");
-      disc(c, -5, -101, 1.7, "#1a1f2b"); disc(c, 5, -101, 1.7, "#1a1f2b");
-      shape(c, [[-14, -106], [14, -106], [17, -126]], suit);
+      eyes(c, 5, -101);
+      shape(c, [[-14, -106], [14, -106], [17, -126]], "#c8202f");
       c.fillStyle = "#f4f7fb"; c.fillRect(-16, -110, 32, 7);
       disc(c, 18, -126, 5, "#f4f7fb");
-    } else {
-      c.fillStyle = suit; c.beginPath(); c.ellipse(0, -62, 17, 25, 0, 0, 7); c.fill();
-      disc(c, 0, -98, 12, "#8d5a3b");
-      c.fillStyle = "#1c3f7d"; c.beginPath(); c.arc(0, -101, 13, Math.PI, 0); c.fill(); c.fillRect(-13, -103, 28, 4);
-    }
+    } },
+    elf: { suit: "#2f9a5c", leg: "#f4f7fb", hand: "#e8b993", shoe: "#c8202f", width: 15, size: 0.86, face(c) {
+      c.fillStyle = "#c8202f"; c.fillRect(-14, -52, 28, 6);
+      shape(c, [[-17, -84], [17, -84], [10, -72], [5, -82], [0, -70], [-5, -82], [-10, -72]], "#ffd873");
+      shape(c, [[-11, -104], [-30, -110], [-11, -93]], "#e8b993");
+      shape(c, [[11, -104], [30, -110], [11, -93]], "#e8b993");
+      disc(c, 0, -98, 14, "#e8b993");
+      disc(c, -8, -94, 2.6, "#e58f7c"); disc(c, 8, -94, 2.6, "#e58f7c");
+      eyes(c, 5, -100);
+      smile(c, 0, -95, 6);
+      shape(c, [[-15, -105], [15, -105], [6, -128], [-14, -138]], "#2f9a5c");
+      c.fillStyle = "#c8202f"; c.fillRect(-16, -109, 32, 6);
+      disc(c, -15, -138, 4.5, "#ffd873");
+    } },
+    reindeer: { suit: "#8a5a34", hand: "#3a2516", shoe: "#3a2516", width: 18, size: 1.12, face(c) {
+      c.strokeStyle = "#e3c48a"; c.lineWidth = 4;
+      for (const i of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(i * 6, -110); c.lineTo(i * 15, -126); c.lineTo(i * 27, -143);
+        c.moveTo(i * 15, -126); c.lineTo(i * 31, -126);
+        c.moveTo(i * 20, -133); c.lineTo(i * 14, -145);
+        c.stroke();
+        shape(c, [[i * 10, -106], [i * 27, -110], [i * 12, -97]], "#8a5a34");
+      }
+      c.fillStyle = "#d9b48a"; c.beginPath(); c.ellipse(0, -56, 10, 17, 0, 0, 7); c.fill();
+      c.fillStyle = "#8a5a34"; c.beginPath(); c.ellipse(0, -100, 14, 16, 0, 0, 7); c.fill();
+      c.fillStyle = "#d9b48a"; c.beginPath(); c.ellipse(0, -89, 11, 9, 0, 0, 7); c.fill();
+      c.fillStyle = "#2a1a10"; c.beginPath(); c.ellipse(0, -93, 5, 3.4, 0, 0, 7); c.fill();
+      eyes(c, 6, -103); scowl(c, 6, -109);
+      c.fillStyle = "#c8202f"; c.fillRect(-15, -82, 30, 8);
+      shape(c, [[6, -78], [15, -78], [20, -52], [10, -52]], "#c8202f");
+    } },
+    spinner: { suit: "#f4f0e4", hand: "#8d5a3b", shoe: "#f4f7fb", width: 21, size: 0.95, face(c) {
+      c.fillStyle = "#8c2f45"; c.fillRect(-20, -54, 40, 6);
+      disc(c, 0, -98, 13, "#8d5a3b");
+      eyes(c, 5, -100);
+      c.fillStyle = "#e9eef6"; c.beginPath(); c.ellipse(-6, -92, 8, 3.2, 0.25, 0, 7); c.ellipse(6, -92, 8, 3.2, -0.25, 0, 7); c.fill();
+      c.fillStyle = "#f4f0e4"; c.beginPath(); c.ellipse(0, -106, 24, 5, 0, 0, 7); c.fill();
+      c.beginPath(); c.roundRect(-13, -121, 26, 15, 6); c.fill();
+      c.fillStyle = "#8c2f45"; c.fillRect(-13, -111, 26, 4);
+    } },
+    quick: { suit: "#f2b632", leg: "#1c3f7d", hand: "#c68c62", shoe: "#f4f7fb", width: 17, size: 1.15, face(c) {
+      shape(c, [[-4, -80], [5, -80], [-2, -64], [6, -64], [-6, -42], [-1, -58], [-8, -58]], "#1c3f7d");
+      shape(c, [[-14, -100], [-20, -116], [-10, -112], [-9, -127], [-1, -115], [5, -131], [8, -114], [19, -121], [14, -100]], "#58b7f0");
+      disc(c, 0, -98, 13, "#c68c62");
+      c.fillStyle = "#c8202f"; c.fillRect(-13, -109, 26, 5);
+      eyes(c, 5, -99); scowl(c, 5, -104);
+    } },
+    fox: { suit: "#6a4bb0", hand: "#1a1f2b", shoe: "#1a1f2b", width: 17, size: 1, face(c) {
+      shape(c, [[-13, -104], [-17, -126], [-2, -110]], "#e8752a");
+      shape(c, [[13, -104], [17, -126], [2, -110]], "#e8752a");
+      shape(c, [[-17, -106], [17, -106], [11, -92], [0, -82], [-11, -92]], "#e8752a");
+      shape(c, [[-15, -98], [-3, -96], [0, -82], [-9, -90]], "#f4f7fb");
+      shape(c, [[15, -98], [3, -96], [0, -82], [9, -90]], "#f4f7fb");
+      disc(c, 0, -84, 3, "#1a1f2b");
+      c.fillStyle = "#1a1f2b"; c.fillRect(-13, -104, 11, 6); c.fillRect(2, -104, 11, 6); c.fillRect(-3, -104, 6, 2);
+    } },
+  };
+  function eyes(c, gap, y) { disc(c, -gap, y, 1.8, "#1a1f2b"); disc(c, gap, y, 1.8, "#1a1f2b"); }
+  function scowl(c, gap, y) {
+    c.strokeStyle = "#1a1f2b"; c.lineWidth = 2; c.beginPath();
+    for (const i of [-1, 1]) { c.moveTo(i * (gap + 4), y - 2); c.lineTo(i * (gap - 3), y + 2); }
+    c.stroke();
+  }
+  function smile(c, x, y, r) { c.strokeStyle = "#8c3b2e"; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, r, 0.3, Math.PI - 0.3); c.stroke(); }
+
+  /** A bowler standing at x, y. `arm` goes from 0 (run-up) to 1 (ball released). */
+  function drawFigure(name, x, y, size, arm, stride) {
+    const look = LOOKS[name], leg = look.leg ?? look.suit;
+    c.save();
+    c.translate(x, y);
+    c.scale(size * look.size, size * look.size);
+    c.lineCap = "round";
+    const limb = (width, colour, ...points) => {
+      c.strokeStyle = colour; c.lineWidth = width; c.beginPath();
+      points.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke();
+    };
+    limb(13, leg, [-6, -42], [-8 - stride * 0.6, -10]);
+    limb(13, leg, [6, -42], [8 + stride * 0.6, -10]);
+    limb(13, look.shoe, [-9 - stride * 0.6, -5], [-12 - stride * 0.6, -4]);
+    limb(13, look.shoe, [8 + stride * 0.6, -5], [12 + stride * 0.6, -4]);
+    limb(10, look.suit, [-15, -78], [-27, -58]);
+    const angle = -Math.PI * (0.1 + arm * 0.95);
+    const hand = [14 + Math.sin(-angle) * 32, -78 + Math.cos(angle) * 32];
+    limb(10, look.suit, [14, -78], hand);
+    disc(c, hand[0], hand[1], 5.5, look.hand);
+    c.fillStyle = look.suit; c.beginPath(); c.ellipse(0, -61, look.width, 27, 0, 0, 7); c.fill();
+    look.face(c);
     c.restore();
+    return [x + hand[0] * size * look.size, y + hand[1] * size * look.size];
+  }
+
+  // How far back each one starts, how often they step and how high they bounce.
+  const GAIT = { elf: [0.1, 18, 15], spinner: [0.08, 9, 4], reindeer: [0.42, 26, 12], quick: [0.42, 24, 9] };
+  function drawBowler(name, arm) {
+    const [back, pace, hop] = GAIT[name] ?? [0.16, 14, 9];
+    const z = 1.02 + (1 - arm) * back, s = near(z);
+    const bob = arm < 1 && !still ? Math.abs(Math.sin(arm * pace)) * hop : 0;
+    drawFigure(name, -26 * s, groundY(z) - bob * s, s * 1.25, arm, Math.sin(arm * pace) * 10);
+  }
+
+  /** A close-up of the new bowler. `show` goes from 0 to 1. */
+  function drawIntro(name, show, time) {
+    c.globalAlpha = Math.max(show, 0) * 0.62;
+    c.fillStyle = "#0b1730";
+    c.fillRect(-half - 10, -10, half * 2 + 20, 620);
+    c.globalAlpha = Math.max(show, 0);
+    const bob = still ? 0 : Math.abs(Math.sin(time / 230)) * 7;
+    const [x, y] = drawFigure(name, 0, 425 - bob + (1 - show) * 40, 2.1, 0.72, 0);
+    const spin = still ? 0 : time / 160;
+    disc(c, x, y - 18, 14, "#c8202f");
+    c.strokeStyle = "#fff"; c.lineWidth = 2.4; c.beginPath(); c.ellipse(x, y - 18, 4.5, 13, spin, 0, 7); c.stroke();
+    c.globalAlpha = 1;
   }
 
   function drawStumps(broken) {
@@ -256,8 +341,9 @@ export function createScene(canvas, christmas) {
     const bounce = 0.62;
     // It pitches well to one side so the batter can read it, then turns in at the stumps.
     const turn = Math.max(t - bounce, 0) / (1 - bounce);
-    const line = (ball.side === "left" ? -1 : 1) * (ball.wide ? 125 : 52 - 34 * Math.min(turn, 1.2) ** 2);
-    const height = t < bounce ? 118 * (1 - (t / bounce) ** 2) : 128 * Math.sin(Math.min((t - bounce) / (1 - bounce), 1.2) * 1.15) * 0.52;
+    // A ball that spins across pitches on the other side, and starts to turn as soon as it bounces.
+    const line = (ball.side === "left" ? -1 : 1) * (ball.wide ? 125 : ball.turns ? -44 + 86 * Math.min(turn, 1.1) : 52 - 34 * Math.min(turn, 1.2) ** 2);
+    const height = t < bounce ? ball.loop * (1 - (t / bounce) ** 2) : 128 * Math.sin(Math.min((t - bounce) / (1 - bounce), 1.2) * 1.15) * 0.52;
     return { x: (-8 + (line + 8) * Math.min(t / bounce, 1)) * s, y: groundY(z) - height * s, r: 9 * s, shadow: groundY(z), s };
   }
 
@@ -314,13 +400,14 @@ export function createScene(canvas, christmas) {
     }
     const s = near(0.98);
     for (let i = -1; i <= 1; i++) { c.fillStyle = "#f4f7fb"; c.fillRect(i * 10 * s - 1, groundY(0.98) - 62 * s, 2, 62 * s); }
-    drawBowler(state.arm);
+    if (!state.intro) drawBowler(state.look, state.arm);
     const behind = state.ball && !state.ball.shadow;
     if (behind) drawBall(state.ball);
     drawBatter(state.swing);
     drawStumps(state.broken);
     if (state.ball && !behind) drawBall(state.ball);
     drawSparks(state.sparks);
+    if (state.intro) drawIntro(state.look, state.intro, time);
     drawSnow(time);
   }
 

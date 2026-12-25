@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BALLS, TARGET, WICKETS, delivery, isChristmas, newMatch, outcome, overs, play } from "../src/rules.js";
+import { team } from "../src/bowlers.js";
+import { BALLS, BOWLERS, TARGET, WICKETS, delivery, isChristmas, newMatch, outcome, overOf, overs, play } from "../src/rules.js";
 
 const left = { side: "left", wide: false };
 const hit = (offset, side = "left") => outcome(left, { side, offset });
@@ -29,24 +30,49 @@ test("a wide gives a run and an extra ball, but only if it is left alone", () =>
   assert.deepEqual([swung.runs, swung.balls, swung.wickets], [0, 1, 0]);
 });
 
-test("the match ends on the target, the last wicket or the last ball", () => {
+test("the match ends on the last wicket or the last ball, and the target wins it", () => {
   const run = (match, ball, times) => Array.from({ length: times }).reduce((m) => play(m, ball), match);
   const six = { runs: 6, out: false };
   const dot = { runs: 0, out: false };
-  assert.equal(run(newMatch(), six, 7).result, null);
-  assert.equal(run(newMatch(), six, 8).result, "won");
+  assert.equal(run(newMatch(), six, BALLS - 1).result, null);
+  assert.equal(run(newMatch(), six, BALLS).result, "won");
+  assert.equal(run(run(newMatch(), six, 8), { runs: 0, out: true }, WICKETS).result, "won");
   assert.equal(run(newMatch(), { runs: 0, out: true }, WICKETS).result, "lost");
   assert.equal(run(newMatch(), dot, BALLS - 1).result, null);
   assert.equal(run(newMatch(), dot, BALLS).result, "lost");
   assert.equal(play({ ...newMatch(), runs: TARGET - 1, balls: BALLS - 1 }, dot).result, "tied");
 });
 
-test("every ball can be reached in time, and they get faster", () => {
-  for (let n = 0; n < BALLS; n++) for (let i = 0; i <= 10; i++) {
-    const ball = delivery(n, () => i / 10.001);
-    assert.ok(ball.travel >= 700 && ball.travel <= 1900, `${ball.travel}`);
+const every = (n) => {
+  const balls = [];
+  for (const side of [0, 0.9]) for (const wide of [0, 0.9]) for (const pace of [0, 0.5, 0.9]) for (const turn of [0, 0.9]) {
+    const rolls = [side, wide, pace, turn];
+    balls.push(delivery(n, () => rolls.shift()));
   }
-  assert.ok(delivery(17, () => 0.5).travel < delivery(0, () => 0.5).travel);
+  return balls;
+};
+
+test("each over has its own bowler, and every ball leaves time to play it", () => {
+  assert.deepEqual([0, 5, 6, 11, 12, 17, 18].map(overOf), [0, 0, 1, 1, 2, 2, 2]);
+  assert.equal(BOWLERS.length * 6, BALLS);
+  for (let n = 0; n < BALLS; n++) for (const ball of every(n)) {
+    assert.ok(ball.travel >= 850 && ball.travel <= 1900, `${ball.travel}`);
+    // After the bounce there must be time to see a ball turn.
+    if (ball.turns) assert.ok(ball.travel * 0.38 >= 450 && !ball.wide);
+  }
+  assert.ok(every(0).some((b) => b.turns) && !every(6).some((b) => b.turns));
+  assert.ok(Math.max(...every(6).map((b) => b.travel)) < Math.min(...every(0).map((b) => b.travel)));
+});
+
+test("runs and wickets go against the bowler of that over", () => {
+  let match = newMatch();
+  for (let i = 0; i < 6; i++) match = play(match, { runs: 1, out: false });
+  match = play(match, { runs: 0, out: true });
+  assert.deepEqual(match.spells, [{ runs: 6, wickets: 0 }, { runs: 0, wickets: 1 }, { runs: 0, wickets: 0 }]);
+});
+
+test("both teams have a bowler for every over", () => {
+  for (const christmas of [true, false]) assert.equal(team(christmas).length, BOWLERS.length);
 });
 
 test("overs and season", () => {
