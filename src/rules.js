@@ -2,28 +2,33 @@
 
 export const BALLS = 18;
 export const WICKETS = 3;
-export const TARGET = 45;
+export const TARGET = 60;
 
 /**
  * One bowler for each over. `travel` lists the times a ball can take from hand
  * to bat, in milliseconds. `turns` is how often it spins across to the other side.
  */
 export const BOWLERS = [
-  { kind: "spin", runUp: 950, travel: [1600, 1700, 1800], wide: 0.08, turns: 0.45, loop: 165 },
-  { kind: "pace", runUp: 1300, travel: [860, 920, 980], wide: 0.1, turns: 0, loop: 95 },
-  { kind: "tricks", runUp: 1100, travel: [880, 1200, 1650], wide: 0.18, turns: 0.15, loop: 118 },
+  { kind: "spin", runUp: 950, travel: [1300, 1450, 1650], wide: 0.12, turns: 0.55, loop: 165 },
+  { kind: "pace", runUp: 1300, travel: [760, 820, 880], wide: 0.12, turns: 0, loop: 95 },
+  { kind: "tricks", runUp: 1100, travel: [760, 1200, 1700], wide: 0.2, turns: 0.4, loop: 118 },
 ];
+
+/** No ball is quicker than this, in milliseconds. */
+export const FASTEST = 680;
 
 export const overOf = (balls) => Math.min(Math.floor(balls / 6), BOWLERS.length - 1);
 
-/** What comes down for ball number `n`. `random` returns 0 to 1. `side` is where the ball ends up. */
-export function delivery(n, random = Math.random) {
+/** What comes down for ball number `n`. `random` returns 0 to 1. `side` is where the ball ends up.
+ * `anger` is how many sixes this bowler has gone for: each one makes them bowl 5% faster, up to 15%. */
+export function delivery(n, random = Math.random, anger = 0) {
   const bowler = BOWLERS[overOf(n)];
   const side = random() < 0.5 ? "left" : "right";
   const wide = random() < bowler.wide;
-  const travel = bowler.travel[Math.floor(random() * bowler.travel.length)];
+  const usual = bowler.travel[Math.floor(random() * bowler.travel.length)];
+  const travel = Math.max(Math.round(usual * (1 - 0.05 * Math.min(anger, 3))), FASTEST);
   // Only a slower ball turns, so there is time to see it go.
-  const turns = !wide && travel >= 1200 && random() < bowler.turns;
+  const turns = !wide && usual >= 1200 && random() < bowler.turns;
   return { side, wide, travel, turns, loop: bowler.loop };
 }
 
@@ -45,14 +50,14 @@ export function outcome(ball, swing) {
   return { runs: 1, out: false, text: "Quick single" };
 }
 
-export const newMatch = () => ({ runs: 0, balls: 0, wickets: 0, sixes: 0, fours: 0, spells: BOWLERS.map(() => ({ runs: 0, wickets: 0 })), result: null });
+export const newMatch = () => ({ runs: 0, balls: 0, wickets: 0, sixes: 0, fours: 0, spells: BOWLERS.map(() => ({ runs: 0, wickets: 0, sixes: 0 })), result: null });
 
 /** The match after one more ball. */
 export function play(match, ball) {
   const bowling = overOf(match.balls);
   const next = {
     ...match,
-    spells: match.spells.map((spell, i) => (i === bowling ? { runs: spell.runs + ball.runs, wickets: spell.wickets + (ball.out ? 1 : 0) } : spell)),
+    spells: match.spells.map((spell, i) => (i === bowling ? { runs: spell.runs + ball.runs, wickets: spell.wickets + (ball.out ? 1 : 0), sixes: spell.sixes + (ball.runs === 6 ? 1 : 0) } : spell)),
     runs: match.runs + ball.runs,
     balls: match.balls + (ball.extra ? 0 : 1),
     wickets: match.wickets + (ball.out ? 1 : 0),

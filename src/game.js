@@ -68,7 +68,7 @@ function bowl() {
   view.intro = 0;
   phase = "bowling";
   clock = 0;
-  ball = delivery(match.balls);
+  ball = delivery(match.balls, Math.random, match.spells[over].sixes);
   swing = null;
   ending = null;
   Object.assign(view, { arm: 0, ball: null, broken: 0 });
