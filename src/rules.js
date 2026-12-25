@@ -19,6 +19,20 @@ export const FASTEST = 680;
 
 export const overOf = (balls) => Math.min(Math.floor(balls / 6), BOWLERS.length - 1);
 
+/**
+ * The dice for one ball of a match. The same seed, over and place in the over always
+ * roll the same, whatever the batter did before, so two people can face the same match.
+ */
+export function dice(seed, over, place) {
+  let state = (seed ^ Math.imul(over * 64 + place + 1, 0x9e3779b1)) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(state ^ (state >>> 15), state | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
 /** What comes down for ball number `n`. `random` returns 0 to 1. `side` is where the ball ends up.
  * `anger` is how many sixes this bowler has gone for: each one makes them bowl 5% faster, up to 15%. */
 export function delivery(n, random = Math.random, anger = 0) {
@@ -50,7 +64,7 @@ export function outcome(ball, swing) {
   return { runs: 1, out: false, text: "Quick single" };
 }
 
-export const newMatch = () => ({ runs: 0, balls: 0, wickets: 0, sixes: 0, fours: 0, spells: BOWLERS.map(() => ({ runs: 0, wickets: 0, sixes: 0 })), result: null });
+export const newMatch = (target = TARGET) => ({ target, runs: 0, balls: 0, wickets: 0, sixes: 0, fours: 0, spells: BOWLERS.map(() => ({ runs: 0, wickets: 0, sixes: 0 })), result: null });
 
 /** The match after one more ball. */
 export function play(match, ball) {
@@ -65,7 +79,7 @@ export function play(match, ball) {
     fours: match.fours + (ball.runs === 4 ? 1 : 0),
   };
   // Reaching the target wins, but the batter carries on, so every bowler gets an over.
-  if (next.wickets >= WICKETS || next.balls >= BALLS) next.result = next.runs >= TARGET ? "won" : next.runs === TARGET - 1 ? "tied" : "lost";
+  if (next.wickets >= WICKETS || next.balls >= BALLS) next.result = next.runs >= match.target ? "won" : next.runs === match.target - 1 ? "tied" : "lost";
   return next;
 }
 

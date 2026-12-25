@@ -1,15 +1,23 @@
 import { team } from "./bowlers.js";
-import { BOWLERS, TARGET, WICKETS, delivery, isChristmas, newMatch, outcome, overOf, overs, play } from "./rules.js";
+import { NAME_LENGTH, newSeed, readChallenge, tidyName, writeChallenge } from "./challenge.js";
+import { BOWLERS, TARGET, WICKETS, delivery, dice, isChristmas, newMatch, outcome, overOf, overs, play } from "./rules.js";
 import { createScene } from "./scene.js";
 import { playCheer, playEntrance, playHit, playJingle, playOut, setSound, wakeSound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 // Add ?season=christmas or ?season=normal to the address to see either one.
 const season = new URLSearchParams(location.search).get("season");
-const christmas = season ? season === "christmas" : isChristmas(new Date());
-const scene = createScene($("ground"), christmas);
+const christmasNow = season ? season === "christmas" : isChristmas(new Date());
+let christmas, scene, bowlers;
+/** Puts out the ground and the team. A challenge brings the team it was set against. */
+function setSeason(value) {
+  if (christmas === value) return;
+  christmas = value;
+  scene = createScene($("ground"), christmas);
+  bowlers = team(christmas);
+  view.look = bowlers[0].look;
+}
 
-const bowlers = team(christmas);
 const HOME = "https://element-bendr.github.io/cricket-arcade-game/";
 const INTRO = 2800; // how long each new bowler is introduced for
 const LATEST = 200; // a swing this late still counts
@@ -21,6 +29,10 @@ const saved = {
 let best = Number(saved.get("cricket-best")) || 0;
 let soundOn = saved.get("cricket-sound") !== "off";
 
+let challenge = null; // the friend's score to beat, if this came from a link
+let tries = 0;
+let seed = 0; // decides every ball of the match
+let sent = 0; // balls bowled this over, wides included
 let match = newMatch();
 let phase = "menu"; // menu, intro, bowling, result
 let clock = 0; // milliseconds in this phase
@@ -28,11 +40,11 @@ let over = 0;
 let ball = null;
 let swing = null;
 let ending = null;
-const view = { look: bowlers[0].look, intro: 0, arm: 0, swing: 0, ball: null, broken: 0, party: 0, shake: 0, sparks: [] };
+const view = { look: "santa", intro: 0, arm: 0, swing: 0, ball: null, broken: 0, party: 0, shake: 0, sparks: [] };
 
 function showScore() {
   $("runs").textContent = `${match.runs}/${match.wickets}`;
-  $("need").textContent = match.runs >= TARGET ? "You've won" : `${TARGET - match.runs} to win`;
+  $("need").textContent = match.runs >= match.target ? "You've won" : `${match.target - match.runs} to win`;
   $("overs").textContent = `${overs(match.balls)} / 3 overs`;
 }
 
@@ -49,6 +61,7 @@ function introduce() {
   phase = "intro";
   clock = 0;
   over = overOf(match.balls);
+  sent = 0;
   const { look, name, hint } = bowlers[over];
   Object.assign(view, { look, intro: 0, arm: 0, ball: null, broken: 0 });
   call("");
@@ -68,7 +81,7 @@ function bowl() {
   view.intro = 0;
   phase = "bowling";
   clock = 0;
-  ball = delivery(match.balls, Math.random, match.spells[over].sixes);
+  ball = delivery(match.balls, dice(seed, over, sent++), match.spells[over].sixes);
   swing = null;
   ending = null;
   Object.assign(view, { arm: 0, ball: null, broken: 0 });
@@ -78,7 +91,9 @@ function bowl() {
 function start() {
   wakeSound();
   if (christmas) playJingle();
-  match = newMatch();
+  seed = challenge ? challenge.seed : newSeed();
+  tries += 1;
+  match = newMatch(challenge ? challenge.runs + 1 : TARGET);
   showScore();
   $("panel").hidden = true;
   $("start").blur();
@@ -108,7 +123,7 @@ function finish() {
   call(ending.text, ending.out ? "out" : ending.runs >= 4 ? "big" : "");
   if (ending.out || ending.runs === 6) $("quip").textContent = `${bowlers[over].name}: “${pick(ending.out ? bowlers[over].out : bowlers[over].six)}”`;
   if (ending.out) playOut();
-  if (before < TARGET && match.runs >= TARGET) $("quip").textContent = "Target reached! Now bat for your best score.";
+  if (before < match.target && match.runs >= match.target) $("quip").textContent = challenge ? `You've passed ${challenge.name}! Now rub it in.` : "Target reached! Now bat for your best score.";
   if (ending.runs >= 4) {
     playCheer(ending.runs);
     view.party = 1;
@@ -121,12 +136,20 @@ function showResult() {
   view.ball = null;
   $("quip").textContent = "";
   call("");
-  const record = match.runs > best;
+  const record = !challenge && match.runs > best; // a challenge can be replayed, so it does not count
   if (record) { best = match.runs; saved.set("cricket-best", best); }
   const left = WICKETS - match.wickets;
-  $("title").textContent = { won: over === BOWLERS.length - 1 ? `You beat ${bowlers[over].name} and friends!` : "You won!", tied: "It's a tie!", lost: match.wickets >= WICKETS ? `${bowlers[over].name} finished you off` : "Out of overs" }[match.result];
-  $("summary").textContent = `${match.runs} runs in ${overs(match.balls)} overs, with ${match.sixes} six${match.sixes === 1 ? "" : "es"} and ${match.fours} four${match.fours === 1 ? "" : "s"}. `
-    + (match.result === "won" ? `${left} wicket${left === 1 ? "" : "s"} left.` : match.result === "tied" ? "One more run would have won it." : `You needed ${TARGET - match.runs} more.`);
+  $("title").textContent = challenge ? {
+    won: `You beat ${challenge.name}!`, tied: `Level with ${challenge.name}`, lost: `${challenge.name} still wins`,
+  }[match.result] : {
+    won: over === BOWLERS.length - 1 ? `You beat ${bowlers[over].name} and friends!` : "You won!",
+    tied: "It's a tie!",
+    lost: match.wickets >= WICKETS ? `${bowlers[over].name} finished you off` : "Out of overs",
+  }[match.result];
+  const count = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+  $("summary").textContent = `${count(match.runs, "run")} in ${overs(match.balls)} overs, with ${count(match.sixes, "six", "sixes")} and ${count(match.fours, "four")}. `
+    + (challenge ? `${challenge.name} made ${challenge.runs}. ${tries > 1 ? `That was try ${tries}.` : ""}`
+      : match.result === "won" ? `${count(left, "wicket")} left.` : match.result === "tied" ? "One more run would have won it." : `You needed ${match.target - match.runs} more.`);
   $("spells").replaceChildren(...match.spells.slice(0, over + 1).map(({ runs, wickets }, i) => {
     const row = document.createElement("li");
     row.textContent = `${bowlers[i].name}: you hit ${runs}, lost ${wickets} wicket${wickets === 1 ? "" : "s"}`;
@@ -134,12 +157,15 @@ function showResult() {
   }));
   $("spells").hidden = false;
   $("rules").hidden = true;
-  $("start").textContent = "Bat again";
-  $("share").hidden = false;
-  $("share").textContent = "Copy my score";
-  $("best").textContent = record ? "That's your best score yet." : `Your best: ${best}`;
+  $("start").textContent = challenge ? "Try again" : "Bat again";
+  $("dare").hidden = false;
+  $("link").hidden = true;
+  $("share").textContent = "Challenge a friend";
+  $("normal").hidden = !challenge;
+  $("best").textContent = challenge ? "" : record ? "That's your best score yet." : `Your best: ${best}`;
   $("panel").hidden = false;
-  $("start").focus();
+  $("panel").scrollTop = 0;
+  $("start").focus({ preventScroll: true });
   if (match.result === "won") {
     view.party = 1;
     playCheer(6);
@@ -204,6 +230,7 @@ function showSound() {
 }
 
 addEventListener("keydown", (event) => {
+  if (event.target instanceof HTMLInputElement) return; // typing a name
   const side = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" }[event.code];
   if (!side || event.repeat) return;
   event.preventDefault();
@@ -216,20 +243,63 @@ $("sound").addEventListener("click", () => {
   saved.set("cricket-sound", soundOn ? "on" : "off");
   showSound();
 });
-$("share").addEventListener("click", async () => {
-  const text = `I scored ${match.runs} in ${overs(match.balls)} overs against ${bowlers.map((b) => b.name).join(", ")}. Can you beat it? ${HOME}`;
+$("dare").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = tidyName($("who").value);
+  $("who").value = name;
+  saved.set("cricket-name", name);
+  const link = HOME + writeChallenge({ seed, runs: match.runs, name, christmas });
+  const text = `I made ${match.runs} against ${bowlers[0].name}, ${bowlers[1].name} and ${bowlers[2].name}. Same balls, your turn. Beat it:`;
+  // Phones have a share sheet with WhatsApp in it. Elsewhere, copy the message.
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try { return await navigator.share({ text, url: link }); } catch (error) { if (error.name === "AbortError") return; }
+  }
   try {
-    await navigator.clipboard.writeText(text);
-    $("share").textContent = "Copied";
+    await navigator.clipboard.writeText(`${text} ${link}`);
+    $("share").textContent = "Copied. Now paste it to them";
   } catch {
-    prompt("Copy your score:", text);
+    $("link").value = link;
+    $("link").hidden = false;
+    $("link").select();
+    $("share").textContent = "Copy the link below";
   }
 });
-addEventListener("resize", scene.resize);
+$("normal").addEventListener("click", () => {
+  try { history.replaceState(null, "", location.pathname + location.search); } catch { /* the page is in a frame */ }
+  challenge = null;
+  showMenu();
+  $("start").focus();
+});
+addEventListener("resize", () => scene.resize());
+addEventListener("hashchange", () => {
+  if (phase !== "menu") return;
+  challenge = readChallenge(location.hash);
+  showMenu();
+});
 
-if (christmas) $("title").textContent = "Santa's brought friends";
-$("summary").textContent = `Score ${TARGET} from three overs, before you lose three wickets. Each over brings a new bowler: ${bowlers[0].name}, ${bowlers[1].name}, then ${bowlers[2].name}.`;
-$("best").textContent = best ? `Your best: ${best}` : "";
-showScore();
+/** The first panel: a friend's challenge, or an ordinary match. */
+function showMenu() {
+  setSeason(challenge ? challenge.christmas : christmasNow);
+  tries = 0;
+  match = newMatch(challenge ? challenge.runs + 1 : TARGET);
+  Object.assign(view, { ball: null, broken: 0, arm: 0 });
+  const names = `${bowlers[0].name}, ${bowlers[1].name}, then ${bowlers[2].name}`;
+  $("title").textContent = challenge ? `${challenge.name} made ${challenge.runs}. Beat it.` : christmas ? "Santa's brought friends" : "Cricket Arcade";
+  $("summary").textContent = challenge
+    ? `You get the same three overs ${challenge.name} faced: ${names}. Three wickets and you're done.`
+    : `Score ${TARGET} from three overs, before you lose three wickets. Each over brings a new bowler: ${names}.`;
+  $("start").textContent = challenge ? "Take the challenge" : "Start batting";
+  $("best").textContent = best && !challenge ? `Your best: ${best}` : "";
+  $("rules").hidden = false;
+  $("spells").hidden = true;
+  $("dare").hidden = true;
+  $("normal").hidden = !challenge;
+  showScore();
+}
+
+$("who").maxLength = NAME_LENGTH;
+$("who").value = saved.get("cricket-name") ?? "";
+challenge = readChallenge(location.hash);
+showMenu();
 showSound();
 requestAnimationFrame(frame);
