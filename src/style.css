@@ -24,6 +24,7 @@ header {
   pointer-events: none;
 }
 .board {
+  white-space: nowrap;
   display: grid; grid-template-columns: auto auto; column-gap: 16px; align-items: center;
   padding: 8px 14px; border: 3px solid #e9e2cf; border-radius: 4px;
   background: var(--board); color: var(--bulb);
@@ -37,7 +38,7 @@ button {
   font: inherit; font-weight: 700; cursor: pointer;
 }
 button:focus-visible { outline: 3px solid var(--bulb); outline-offset: 3px; }
-#sound { pointer-events: auto; background: rgb(11 23 48 / 80%); color: var(--snow); font-size: 15px; padding: 6px 12px; }
+#sound { white-space: nowrap; pointer-events: auto; background: rgb(11 23 48 / 80%); color: var(--snow); font-size: 15px; padding: 6px 12px; }
 #call {
   position: fixed; inset: 30% 0 auto; margin: 0; text-align: center; pointer-events: none;
   font-size: clamp(30px, 8vw, 64px); font-weight: 700; line-height: 1.1;
@@ -47,6 +48,16 @@ button:focus-visible { outline: 3px solid var(--bulb); outline-offset: 3px; }
 #call.big { color: var(--bulb); }
 #call.out { color: #ff9c9c; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+#quip {
+  position: fixed; inset: 41% 16px auto; margin: 0; text-align: center; pointer-events: none;
+  font-weight: 700; font-size: 20px; text-shadow: 0 2px 6px #0b1730, 0 0 14px #0b1730;
+}
+#intro {
+  position: fixed; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(420px, calc(100vw - 28px)); display: grid; padding: 12px 20px 16px; text-align: center; pointer-events: none;
+  border: 3px solid #e9e2cf; border-radius: 4px; background: var(--board); color: var(--snow);
+}
+#intro strong { color: var(--bulb); font-size: 38px; line-height: 1.15; }
 #panel {
   position: fixed; left: 50%; top: 54%; transform: translate(-50%, -50%);
   width: min(430px, calc(100vw - 32px)); max-height: calc(100vh - 120px); overflow: auto;
