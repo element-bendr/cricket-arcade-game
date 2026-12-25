@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Cricket Arcade</title>
   <meta name="description" content="Three overs, three very different bowlers, 60 to win. A one-minute cricket game in your browser.">
+  <meta property="og:title" content="Cricket Arcade: can you beat it?">
+  <meta property="og:description" content="Same bowlers, same balls, your turn. Plays in your browser in about two minutes.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://element-bendr.github.io/cricket-arcade-game/">
+  <meta property="og:image" content="https://element-bendr.github.io/cricket-arcade-game/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0b1730">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23c8202f'/><path d='M12 3q8 13 0 26M20 3q-8 13 0 26' fill='none' stroke='%23fff' stroke-width='1.6'/></svg>">
   <link rel="stylesheet" href="style.css">
@@ -41,7 +49,13 @@
     </ul>
     <ul id="spells" hidden></ul>
     <button id="start" type="button">Start batting</button>
-    <button id="share" type="button" hidden>Copy my score</button>
+    <button id="normal" type="button" hidden>Play a normal match</button>
+    <form id="dare" hidden>
+      <label for="who">Your name, for the challenge</label>
+      <input id="who" type="text" autocomplete="nickname" placeholder="A friend">
+      <button id="share" type="submit">Challenge a friend</button>
+      <input id="link" type="text" readonly hidden aria-label="Challenge link">
+    </form>
     <p id="best"></p>
   </section>
 

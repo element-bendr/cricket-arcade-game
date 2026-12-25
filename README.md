@@ -24,6 +24,12 @@ If you pick the wrong side you're caught, unless your timing is perfect.
 
 Reach 60 and you've won, but keep batting for your best score.
 
+## Challenge a friend
+
+After a match, press **Challenge a friend** to send a link such as "I made 41. Beat it." Your friend faces the same balls from the same bowlers. The only difference is the pace, because a bowler still speeds up after each six they're hit for.
+
+The balls, your score and your name are all in the link, so there's no server or login. That also means someone could edit a link to claim a score they never made.
+
 ## The bowlers
 
 | Over | In season | Rest of the year | Style |
@@ -42,6 +48,7 @@ Plain JavaScript and one canvas. There are no libraries, images or sound files: 
 | --- | --- |
 | `src/rules.js` | The match rules, with no drawing, so they can be tested |
 | `src/bowlers.js` | The bowlers' names and what they say |
+| `src/challenge.js` | Writes and reads challenge links |
 | `src/scene.js` | Draws the ground, players and ball |
 | `src/sound.js` | Bat, crowd, bowler entrances and sleigh bells |
 | `src/game.js` | Controls, timing and the scoreboard |

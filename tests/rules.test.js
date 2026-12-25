@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readChallenge, tidyName, writeChallenge } from "../src/challenge.js";
 import { team } from "../src/bowlers.js";
-import { BALLS, BOWLERS, FASTEST, TARGET, WICKETS, delivery, isChristmas, newMatch, outcome, overOf, overs, play } from "../src/rules.js";
+import { BALLS, BOWLERS, FASTEST, TARGET, WICKETS, delivery, dice, isChristmas, newMatch, outcome, overOf, overs, play } from "../src/rules.js";
 
 const left = { side: "left", wide: false };
 const hit = (offset, side = "left") => outcome(left, { side, offset });
@@ -84,4 +85,38 @@ test("overs and season", () => {
   assert.deepEqual([overs(0), overs(5), overs(6), overs(17)], ["0.0", "0.5", "1.0", "2.5"]);
   assert.deepEqual([[11, 1], [11, 31], [0, 6], [0, 7], [10, 30]].map(([m, d]) => isChristmas(new Date(2026, m, d))),
     [true, true, true, false, false]);
+});
+
+test("a seed always gives the same balls, and different seeds differ", () => {
+  const over = (seed, n) => Array.from({ length: 8 }, (_, i) => delivery(n, dice(seed, overOf(n), i)));
+  assert.deepEqual(over(12345, 0), over(12345, 5));
+  assert.notDeepEqual(over(1, 0), over(2, 0));
+  // Sixes make a ball faster but never change where it goes.
+  for (let i = 0; i < 300; i++) {
+    const [calm, angry] = [0, 3].map((anger) => delivery(12, dice(99, 2, i), anger));
+    assert.deepEqual([calm.side, calm.wide, calm.turns], [angry.side, angry.wide, angry.turns]);
+  }
+  let left = 0, wide = 0;
+  for (let seed = 0; seed < 20000; seed++) { const b = delivery(0, dice(seed, 0, seed % 8)); left += b.side === "left"; wide += b.wide; }
+  assert.ok(Math.abs(left / 20000 - 0.5) < 0.015 && Math.abs(wide / 20000 - BOWLERS[0].wide) < 0.01, `${left} ${wide}`);
+});
+
+test("a challenge survives the trip through a link", () => {
+  for (const name of ["Vijay", "Uncle Ji", "\u0935\u093f\u091c\u092f", "O'Brien-7", "\u{1F3CF} Sam"]) for (const seed of [0, 2 ** 32 - 1, 777]) {
+    const challenge = { seed, runs: 41, name, christmas: seed === 777 };
+    const link = writeChallenge(challenge);
+    assert.match(link, /^#[A-Za-z0-9-]+$/);
+    assert.deepEqual(readChallenge(link), challenge);
+  }
+  assert.equal(readChallenge(writeChallenge({ seed: 1, runs: 0, name: "  ", christmas: true })).name, "A friend");
+});
+
+test("damaged links are ignored and names are kept tidy", () => {
+  for (const bad of ["", "#", "#rules", "#c1xa-zzzzzzz-41-Vijay", "#c1xa-abc-999-Vijay", "#c1xa-abc-41-", "#c1xh-abc-41-ff", "#c1xh-abc-41-abc", "#c1xa-abc-41-<b>", "#c2xa-abc-41-Vijay"]) assert.equal(readChallenge(bad), null, bad);
+  assert.equal(tidyName(" a\u202e  very\nlong name indeed"), "a very long");
+});
+
+test("a challenge is won by beating the score, not matching it", () => {
+  const all = (runs) => Array.from({ length: BALLS }).reduce((m, _, i) => play(m, { runs: i < runs ? 1 : 0, out: false }), newMatch(11)).result;
+  assert.deepEqual([all(9), all(10), all(11)], ["lost", "tied", "won"]);
 });
