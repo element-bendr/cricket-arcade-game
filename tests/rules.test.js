@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readChallenge, tidyName, writeChallenge } from "../src/challenge.js";
-import { team } from "../src/bowlers.js";
-import { BALLS, BOWLERS, FASTEST, TARGET, WICKETS, delivery, dice, isChristmas, newMatch, outcome, overOf, overs, play } from "../src/rules.js";
+import { lineup, team } from "../src/bowlers.js";
+import { BALLS, FASTEST, KINDS, OVERS, TARGET, WICKETS, delivery, dice, isChristmas, newMatch, outcome, overOf, overs, play } from "../src/rules.js";
 
 const left = { side: "left", wide: false };
 const hit = (offset, side = "left") => outcome(left, { side, offset });
@@ -44,30 +44,30 @@ test("the match ends on the last wicket or the last ball, and the target wins it
   assert.equal(play({ ...newMatch(), runs: TARGET - 1, balls: BALLS - 1 }, dot).result, "tied");
 });
 
-const every = (n, anger = 0) => {
+const every = (kind, anger = 0) => {
   const balls = [];
   for (const side of [0, 0.9]) for (const wide of [0, 0.9]) for (const pace of [0, 0.5, 0.9]) for (const turn of [0, 0.9]) {
     const rolls = [side, wide, pace, turn];
-    balls.push(delivery(n, () => rolls.shift(), anger));
+    balls.push(delivery(kind, () => rolls.shift(), anger));
   }
   return balls;
 };
 
-test("each over has its own bowler, and every ball leaves time to play it", () => {
+test("every ball leaves time to play it", () => {
   assert.deepEqual([0, 5, 6, 11, 12, 17, 18].map(overOf), [0, 0, 1, 1, 2, 2, 2]);
-  assert.equal(BOWLERS.length * 6, BALLS);
-  for (let n = 0; n < BALLS; n++) for (const anger of [0, 1, 3, 9]) for (const ball of every(n, anger)) {
+  assert.equal(OVERS * 6, BALLS);
+  for (const kind in KINDS) for (const anger of [0, 1, 3, 9]) for (const ball of every(kind, anger)) {
     assert.ok(ball.travel >= FASTEST && ball.travel <= 1900, `${ball.travel}`);
     // After the bounce there must be time to see a ball turn.
     if (ball.turns) assert.ok(ball.travel * 0.38 >= 380 && !ball.wide);
   }
-  assert.ok(every(0).some((b) => b.turns) && !every(6).some((b) => b.turns));
-  assert.ok(Math.max(...every(6).map((b) => b.travel)) < Math.min(...every(0).map((b) => b.travel)));
+  assert.ok(every("spin").some((b) => b.turns) && !every("pace").some((b) => b.turns));
+  assert.ok(Math.max(...every("pace").map((b) => b.travel)) < Math.min(...every("spin").map((b) => b.travel)));
 });
 
 test("sixes make a bowler faster", () => {
-  assert.ok(every(6, 2)[4].travel < every(6, 0)[4].travel);
-  assert.deepEqual(every(6, 3), every(6, 9));
+  assert.ok(every("pace", 2)[4].travel < every("pace", 0)[4].travel);
+  assert.deepEqual(every("pace", 3), every("pace", 9));
 });
 
 test("runs and wickets go against the bowler of that over", () => {
@@ -77,8 +77,21 @@ test("runs and wickets go against the bowler of that over", () => {
   assert.deepEqual(match.spells, [{ runs: 6, wickets: 0, sixes: 0 }, { runs: 0, wickets: 1, sixes: 0 }, { runs: 0, wickets: 0, sixes: 0 }]);
 });
 
-test("both teams have a bowler for every over", () => {
-  for (const christmas of [true, false]) assert.equal(team(christmas).length, BOWLERS.length);
+test("a line-up has one bowler of each kind, comes from the seed, and is well shuffled", () => {
+  const orders = new Set(), names = new Set();
+  for (let seed = 0; seed < 600; seed++) {
+    const three = lineup(seed, true);
+    assert.deepEqual(three.map((b) => b.kind).sort(), Object.keys(KINDS).sort());
+    assert.deepEqual(three, lineup(seed, true));
+    orders.add(three.map((b) => b.kind).join()); three.forEach((b) => names.add(b.name));
+    lineup(seed, false).forEach((b) => assert.ok(team(false).includes(b)));
+  }
+  assert.deepEqual([orders.size, names.size], [6, 6]);
+});
+
+test("the first version's team stays in its order for old challenge links", () => {
+  for (const christmas of [true, false]) assert.deepEqual(team(christmas).map((b) => b.kind), ["spin", "pace", "tricks"]);
+  assert.equal(readChallenge("#c1xa-k3f9z-41-Vijay").firstVersion, true);
 });
 
 test("overs and season", () => {
@@ -88,22 +101,22 @@ test("overs and season", () => {
 });
 
 test("a seed always gives the same balls, and different seeds differ", () => {
-  const over = (seed, n) => Array.from({ length: 8 }, (_, i) => delivery(n, dice(seed, overOf(n), i)));
-  assert.deepEqual(over(12345, 0), over(12345, 5));
-  assert.notDeepEqual(over(1, 0), over(2, 0));
+  const over = (seed) => Array.from({ length: 8 }, (_, i) => delivery("spin", dice(seed, 0, i)));
+  assert.deepEqual(over(12345), over(12345));
+  assert.notDeepEqual(over(1), over(2));
   // Sixes make a ball faster but never change where it goes.
   for (let i = 0; i < 300; i++) {
-    const [calm, angry] = [0, 3].map((anger) => delivery(12, dice(99, 2, i), anger));
+    const [calm, angry] = [0, 3].map((anger) => delivery("tricks", dice(99, 2, i), anger));
     assert.deepEqual([calm.side, calm.wide, calm.turns], [angry.side, angry.wide, angry.turns]);
   }
   let left = 0, wide = 0;
-  for (let seed = 0; seed < 20000; seed++) { const b = delivery(0, dice(seed, 0, seed % 8)); left += b.side === "left"; wide += b.wide; }
-  assert.ok(Math.abs(left / 20000 - 0.5) < 0.015 && Math.abs(wide / 20000 - BOWLERS[0].wide) < 0.01, `${left} ${wide}`);
+  for (let seed = 0; seed < 20000; seed++) { const b = delivery("spin", dice(seed, 0, seed % 8)); left += b.side === "left"; wide += b.wide; }
+  assert.ok(Math.abs(left / 20000 - 0.5) < 0.015 && Math.abs(wide / 20000 - KINDS.spin.wide) < 0.01, `${left} ${wide}`);
 });
 
 test("a challenge survives the trip through a link", () => {
   for (const name of ["Vijay", "Uncle Ji", "\u0935\u093f\u091c\u092f", "O'Brien-7", "\u{1F3CF} Sam"]) for (const seed of [0, 2 ** 32 - 1, 777]) {
-    const challenge = { seed, runs: 41, name, christmas: seed === 777 };
+    const challenge = { seed, runs: 41, name, christmas: seed === 777, firstVersion: name === "Vijay" };
     const link = writeChallenge(challenge);
     assert.match(link, /^#[A-Za-z0-9-]+$/);
     assert.deepEqual(readChallenge(link), challenge);
@@ -112,7 +125,7 @@ test("a challenge survives the trip through a link", () => {
 });
 
 test("damaged links are ignored and names are kept tidy", () => {
-  for (const bad of ["", "#", "#rules", "#c1xa-zzzzzzz-41-Vijay", "#c1xa-abc-999-Vijay", "#c1xa-abc-41-", "#c1xh-abc-41-ff", "#c1xh-abc-41-abc", "#c1xa-abc-41-<b>", "#c2xa-abc-41-Vijay"]) assert.equal(readChallenge(bad), null, bad);
+  for (const bad of ["", "#", "#rules", "#c1xa-zzzzzzz-41-Vijay", "#c1xa-abc-999-Vijay", "#c1xa-abc-41-", "#c1xh-abc-41-ff", "#c1xh-abc-41-abc", "#c1xa-abc-41-<b>", "#c3xa-abc-41-Vijay"]) assert.equal(readChallenge(bad), null, bad);
   assert.equal(tidyName(" a\u202e  very\nlong name indeed"), "a very long");
 });
 

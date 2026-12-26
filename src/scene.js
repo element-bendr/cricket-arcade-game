@@ -411,7 +411,7 @@ export function createScene(canvas, christmas) {
     drawSnow(time);
   }
 
-  const sparksAt = (x, y, count) => Array.from({ length: count }, (_, i) => {
+  const sparksAt = ({ x, y }, count) => Array.from({ length: count }, (_, i) => {
     const angle = (i / count) * Math.PI * 2, speed = 50 + Math.random() * 120;
     return { x, y, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed - 40, age: 0, life: 0.8 + Math.random() * 0.6, colour: BULBS[i % 4] };
   });

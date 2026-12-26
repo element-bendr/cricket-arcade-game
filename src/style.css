@@ -89,3 +89,15 @@ kbd { padding: 1px 7px; border: 1px solid #aab4c6; border-radius: 4px; backgroun
   .runs { font-size: 26px; }
   #sound { font-size: 13px; padding: 6px 9px; }
 }
+#loading { position: fixed; inset: 45% 0 auto; margin: 0; text-align: center; font-weight: 700; }
+#effects {
+  position: fixed; z-index: 2; right: 14px; top: calc(66px + env(safe-area-inset-top)); max-width: calc(100vw - 28px);
+  border-radius: 6px; background: rgb(11 23 48 / 88%); font-size: 15px;
+}
+#effects summary { min-height: 44px; padding: 10px 14px; font-weight: 700; cursor: pointer; list-style: none; text-align: right; }
+#effects summary::-webkit-details-marker { display: none; }
+#effects summary:focus-visible { outline: 3px solid var(--bulb); }
+#effects label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px; cursor: pointer; }
+#effects input { width: 20px; height: 20px; margin: 0; accent-color: var(--bulb); }
+#effects button { margin: 8px 16px 4px; font-size: 15px; }
+#speed { width: 250px; min-height: 4.4em; margin: 0; padding: 6px 16px 12px; font-size: 13px; }

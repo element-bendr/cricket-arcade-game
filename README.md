@@ -1,6 +1,6 @@
 # Cricket Arcade
 
-A one-minute cricket game for the browser: three overs, three wickets, 60 to win. Each over brings a different bowler, and from 1 December to 6 January Santa's team takes over.
+A one-minute cricket game for the browser: three overs, three wickets, 60 to win. Each over brings a different bowler, and from 1 December to 6 January Santa's team joins in.
 
 **[Play it](https://element-bendr.github.io/cricket-arcade-game/)** on a phone or a computer.
 
@@ -32,24 +32,29 @@ The balls, your score and your name are all in the link, so there's no server or
 
 ## The bowlers
 
-| Over | In season | Rest of the year | Style |
+Every match draws three at random: one of each kind, in any order. Outside Christmas, only the usual ones play.
+
+| Kind | Christmas | Usual | Style |
 | --- | --- | --- | --- |
-| 1 | Twinkle the elf | Uncle Twirl | Slow spin. More than half the balls turn to the other side after the bounce |
-| 2 | Blitzen the reindeer | Thunder | Fast and straight, all the time |
-| 3 | Santa | The Fox | Fast, medium and slow balls with no warning, and more wides |
+| Spin | Twinkle the elf | Uncle Twirl | Slow. More than half the balls turn to the other side after the bounce |
+| Pace | Blitzen the reindeer | Thunder | Fast and straight, all the time |
+| Tricks | Santa | The Fox | Fast, medium and slow balls with no warning, and more wides |
 
 Every six makes that bowler 5% faster, up to 15%.
 
 ## How it's made
 
-Plain JavaScript and one canvas. There are no libraries, images or sound files: the ground is drawn in code and every sound is made in the browser.
+The 3D ground uses [three.js](https://threejs.org), loaded from a CDN. Every model, texture and sound is made in code, so there are no asset files. Without WebGL 2 the game falls back to a flat ground drawn on a canvas; add `?look=flat` to see it.
 
 | File | Job |
 | --- | --- |
 | `src/rules.js` | The match rules, with no drawing, so they can be tested |
 | `src/bowlers.js` | The bowlers' names and what they say |
 | `src/challenge.js` | Writes and reads challenge links |
-| `src/scene.js` | Draws the ground, players and ball |
+| `src/scene3d.js` | The 3D ground, its six effects and the camera |
+| `src/figures.js` | The players in 3D |
+| `src/surfaces.js` | PBR textures made from noise |
+| `src/scene.js` | The flat ground, players and ball |
 | `src/sound.js` | Bat, crowd, bowler entrances and sleigh bells |
 | `src/game.js` | Controls, timing and the scoreboard |
 
