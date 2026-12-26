@@ -316,8 +316,8 @@ showSound();
 $("loading").hidden = true;
 requestAnimationFrame(frame);
 
-// The switches for the six effects.
-if (solid) {
+// Switches for the six effects, and the frame rate. For testing only: add ?effects=on to the address.
+if (solid && new URLSearchParams(location.search).get("effects") === "on") {
   const { effects, stats } = solid, boxes = [...document.querySelectorAll("#effects input")];
   $("effects").hidden = false;
   const flip = (box, on) => { effects[box.name] = box.checked = on; };

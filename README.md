@@ -44,7 +44,7 @@ Every six makes that bowler 5% faster, up to 15%.
 
 ## How it's made
 
-The 3D ground uses [three.js](https://threejs.org), loaded from a CDN. Every model, texture and sound is made in code, so there are no asset files. Without WebGL 2 the game falls back to a flat ground drawn on a canvas; add `?look=flat` to see it.
+The 3D ground uses [three.js](https://threejs.org), loaded from a CDN. Every model, texture and sound is made in code, so there are no asset files. Without WebGL 2 the game falls back to a flat ground drawn on a canvas; add `?look=flat` to see it. Add `?effects=on` for switches that turn each graphics effect on and off, and the frame rate.
 
 | File | Job |
 | --- | --- |
