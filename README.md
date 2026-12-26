@@ -51,7 +51,8 @@ The 3D ground uses [three.js](https://threejs.org), loaded from a CDN. Every mod
 | `src/rules.js` | The match rules, with no drawing, so they can be tested |
 | `src/bowlers.js` | The bowlers' names and what they say |
 | `src/challenge.js` | Writes and reads challenge links |
-| `src/scene3d.js` | The 3D ground, its six effects and the camera |
+| `src/scene3d.js` | The 3D ground, its effects and the camera |
+| `src/pacer.js` | Lowers and restores sharpness to hold the frame rate |
 | `src/figures.js` | The players in 3D |
 | `src/surfaces.js` | PBR textures made from noise |
 | `src/scene.js` | The flat ground, players and ball |

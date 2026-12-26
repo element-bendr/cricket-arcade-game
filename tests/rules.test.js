@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readChallenge, tidyName, writeChallenge } from "../src/challenge.js";
+import { LEAST, makePacer } from "../src/pacer.js";
 import { lineup, team } from "../src/bowlers.js";
 import { BALLS, FASTEST, KINDS, OVERS, TARGET, WICKETS, delivery, dice, isChristmas, newMatch, outcome, overOf, overs, play } from "../src/rules.js";
 
@@ -132,4 +133,25 @@ test("damaged links are ignored and names are kept tidy", () => {
 test("a challenge is won by beating the score, not matching it", () => {
   const all = (runs) => Array.from({ length: BALLS }).reduce((m, _, i) => play(m, { runs: i < runs ? 1 : 0, out: false }), newMatch(11)).result;
   assert.deepEqual([all(9), all(10), all(11)], ["lost", "tied", "won"]);
+});
+
+/** Plays `seconds` of frames on a pretend machine and returns the sharpness it settles on. */
+function runPacer(stats, pace, clock, seconds, rate) {
+  for (const end = clock.now + seconds * 1000; clock.now < end;) { clock.now += 1000 / rate(stats.scale); pace(clock.now); }
+  return stats.scale;
+}
+
+test("sharpness drops on a slow machine, returns when it can, and ignores a capped frame rate", () => {
+  const fresh = () => { const stats = { fps: 0, scale: 1 }; return [stats, makePacer(stats), { now: 0 }]; };
+  assert.equal(runPacer(...fresh(), 60, () => 60), 1);
+  assert.equal(runPacer(...fresh(), 60, () => 30), 1); // a 30-a-second screen gains nothing from a softer picture
+  const slowCard = (scale) => Math.min(60, 40 / scale ** 2);
+  const settled = runPacer(...fresh(), 60, slowCard);
+  assert.ok(settled < 1 && settled >= LEAST && slowCard(settled) > 50, `${settled}`);
+  const machine = fresh();
+  assert.ok(runPacer(...machine, 20, slowCard) < 1);
+  assert.equal(runPacer(...machine, 60, () => 60), 1);
+  const hidden = fresh();
+  runPacer(...hidden, 60, () => 2); // a background tab
+  assert.equal(hidden[0].scale, 1);
 });

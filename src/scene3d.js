@@ -8,8 +8,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { Reflector } from "three/addons/objects/Reflector.js";
 import { makeFigures } from "./figures.js";
+import { makePacer } from "./pacer.js";
 import { makeSurfaces } from "./surfaces.js";
 
 // The flat game's camera, turned into a real one: 600 units tall, horizon at 190, batter at 505.
@@ -21,8 +21,8 @@ const FOCAL = DEPTH / U;
 const BULBS = ["#ffc845", "#ff4a3d", "#46e08c", "#5aa2ff"];
 const CENTRE = -6, BOUNDARY = 56, STAND = 64;
 
-/** On-off switches for the six effects, shared with the buttons on the page. */
-export const effects = { instancing: true, pbr: true, bloom: true, volumetric: true, reflections: true, grading: true };
+/** On-off switches for the effects, shared with the buttons on the page. */
+export const effects = { instancing: true, pbr: true, bloom: true, volumetric: true, grading: true };
 export const stats = { fps: 0, calls: 0, copies: 0, people: 0, scale: 1 };
 
 const steady = (n) => { const x = Math.sin(n * 127.1) * 43758.5; return x - Math.floor(x); };
@@ -69,7 +69,7 @@ class BeamPass extends Pass {
     this.join = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, tBeam: { value: this.target.texture } }, vertexShader,
       fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse,tBeam;void main(){vec2 t=1.5/vec2(textureSize(tBeam,0));vec3 b=vec3(0.);for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)b+=texture2D(tBeam,vUv+vec2(i,j)*t).rgb*float((3-abs(i))*(3-abs(j)));gl_FragColor=vec4(texture2D(tDiffuse,vUv).rgb+b/81.,1.);}`, depthTest: false, depthWrite: false }));
   }
-  setSize(w, h) { this.target.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
+  setSize(w, h) { this.target.setSize(Math.ceil(w / 3), Math.ceil(h / 3)); }
   render(renderer, write, read) {
     const u = this.walk.material.uniforms;
     u.tDepth.value = read.depthTexture;
@@ -177,8 +177,18 @@ export function createScene(canvas, christmas) {
   around(new THREE.RingGeometry(BOUNDARY + 1.4, STAND + 1, 140, 1), new THREE.MeshStandardMaterial({ color: christmas ? "#cfdcec" : "#3a4256", roughness: 0.8 }), 0.05).rotation.x = -Math.PI / 2;
   const sign = (width, height, draw) => { const e = document.createElement("canvas"); e.width = width; e.height = height; const pen = e.getContext("2d"); draw(pen); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return { t, pen, e }; };
   const panels = christmas ? [["#8f1022", "#fff3d6", "HAPPY CHRISTMAS"], ["#f1f5fb", "#8f1022", "CRICKET ARCADE"], ["#0d5a35", "#fff3d6", "FLOODLIT NIGHT"], ["#122a5c", "#ffd36b", "MIND THE ELF"]] : [["#0d3f96", "#ffffff", "CRICKET ARCADE"], ["#f1f5fb", "#0d3f96", "FLOODLIT NIGHT"], ["#d9541e", "#ffffff", "HIT IT HERE"], ["#122a5c", "#ffd36b", "MIND THE FOX"]];
-  const boards = sign(2048, 64, (pen) => panels.forEach(([back, front, text], i) => { pen.fillStyle = back; pen.fillRect(i * 512, 0, 508, 64); pen.fillStyle = front; pen.font = "800 42px 'Trebuchet MS', Arial, sans-serif"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillText(text, i * 512 + 254, 34, 470); }));
-  boards.t.repeat.set(-9, 1);
+  // Twelve panels, repeated three times round the ground, so each message is in view only once. Patterns fill the rest.
+  const boards = sign(4096, 64, (pen) => {
+    const words = { 1: 1, 4: 0, 7: 2, 10: 3 }, wide = 4096 / 12;
+    for (let i = 0; i < 12; i++) {
+      const x = i * wide, [back, front, text] = panels[words[i] ?? (i * 7 + 2) % 4];
+      pen.save(); pen.beginPath(); pen.rect(x, 0, wide - 4, 64); pen.clip(); pen.fillStyle = back; pen.fillRect(x, 0, wide, 64); pen.fillStyle = front;
+      if (i in words) { pen.font = "800 40px 'Trebuchet MS', Arial, sans-serif"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillText(text, x + wide / 2, 34, wide - 30); }
+      else { pen.globalAlpha = 0.8; for (let k = -1; k < 9; k++) { const at = x + k * 44; pen.beginPath(); if (i % 2) { pen.moveTo(at, 64); pen.lineTo(at + 18, 64); pen.lineTo(at + 50, 0); pen.lineTo(at + 32, 0); } else pen.arc(at + 24, 32, 11, 0, 7); pen.fill(); } }
+      pen.restore();
+    }
+  });
+  boards.t.repeat.set(-3, 1); boards.t.offset.x = -0.125;
   around(new THREE.CylinderGeometry(BOUNDARY + 2.2, BOUNDARY + 2.2, 1.15, 160, 1, true), new THREE.MeshBasicMaterial({ map: boards.t, side: THREE.BackSide, color: new THREE.Color(1.15, 1.15, 1.15) }), 0.62);
 
   // ---- 1. Instancing: one shape sent once, drawn thousands of times ----
@@ -247,8 +257,8 @@ export function createScene(canvas, christmas) {
 
   // One person: shirt, arms, face and hair. The number on each corner says which, so everyone gets their own colours.
   const KIND = { shirt: [1, 0, 0], arm: [0, 1, 0], skin: [0, 0, 1], hair: [0, 0, 0.5] };
-  const fan = join([new THREE.CylinderGeometry(0.235, 0.17, 0.56, 7).translate(0, 0.62, 0), KIND.shirt], [new THREE.BoxGeometry(0.36, 0.18, 0.42).translate(0, 0.32, 0.12), KIND.hair],
-    ...[-1, 1].map((i) => [new THREE.BoxGeometry(0.1, 0.46, 0.11).translate(i * 0.27, 0.62, 0.04), KIND.arm]), [new THREE.SphereGeometry(0.145, 8, 6).translate(0, 1.07, 0.01), KIND.skin], [new THREE.SphereGeometry(0.16, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.5).translate(0, 1.09, -0.025), KIND.hair]);
+  const fan = join([new THREE.CylinderGeometry(0.235, 0.17, 0.56, 6, 1, true).translate(0, 0.62, 0), KIND.shirt], [new THREE.BoxGeometry(0.36, 0.18, 0.42).translate(0, 0.32, 0.12), KIND.hair],
+    ...[-1, 1].map((i) => [new THREE.BoxGeometry(0.1, 0.46, 0.11).translate(i * 0.27, 0.62, 0.04), KIND.arm]), [new THREE.SphereGeometry(0.145, 6, 5).translate(0, 1.07, 0.01), KIND.skin], [new THREE.SphereGeometry(0.165, 6, 2, 0, Math.PI * 2, 0, Math.PI * 0.5).translate(0, 1.09, -0.025), KIND.hair]);
   /** Reads those numbers: shirts take the copy's colour, and skin and hair come from its place in the row. */
   const people = (options, move) => { const m = moving(new THREE.MeshStandardMaterial({ vertexColors: true, ...options }), move), before = m.onBeforeCompile;
     m.onBeforeCompile = (shader) => { before(shader); shader.vertexShader = shader.vertexShader.replace("#include <color_vertex>", `
@@ -263,20 +273,19 @@ export function createScene(canvas, christmas) {
     float up=clamp(max(party*1.6-seat*.5,wave)+step(.965,seat),0.,1.)*max(sway,step(.965,seat));if(color.g>.5)transformed.y=mix(transformed.y,1.62-transformed.y+.12,up);
     transformed.y+=(abs(sin(time*(7.+seat*3.)+seat*6.))*.32*party+wave*.22)*sway;`);
 
-  // The dark screen behind the bowler, and a big screen with the score.
+  // The dark screen behind the bowler, and a big screen.
   const slab = (w, h, a, out, y, material) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material); place(m, a, out, y); scene.add(m); return m; };
   const frame = (w, h, a, out, y, material) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), material); place(m, a, out, y); scene.add(m); };
   frame(11.6, 5.6, 0, STAND + 0.9, 3.1, stone); slab(11, 5, 0, STAND + 0.6, 3.1, new THREE.MeshStandardMaterial({ color: "#0c1322", roughness: 1 }));
-  const tv = sign(512, 256, () => {}), tvOut = STAND + 9.2;
+  // The score is already in the corner of the page, so this shows a bat, a ball and stars.
+  const tv = sign(512, 256, (pen) => {
+    const sky = pen.createLinearGradient(0, 0, 512, 256); sky.addColorStop(0, christmas ? "#9a1426" : "#1450b8"); sky.addColorStop(1, christmas ? "#0b3d26" : "#0a1c48"); pen.fillStyle = sky; pen.fillRect(0, 0, 512, 256);
+    pen.fillStyle = "rgb(255 255 255 / 8%)"; for (let i = 0; i < 16; i += 2) { pen.beginPath(); pen.moveTo(256, 128); pen.arc(256, 128, 400, i * Math.PI / 8, (i + 1) * Math.PI / 8); pen.fill(); }
+    pen.save(); pen.translate(222, 140); pen.rotate(0.72); pen.fillStyle = "#22262f"; pen.fillRect(-7, -112, 14, 54); pen.fillStyle = "#e6c287"; pen.beginPath(); pen.roundRect(-22, -62, 44, 156, 12); pen.fill(); pen.fillStyle = "#c0182a"; pen.fillRect(-22, -34, 44, 12); pen.restore();
+    pen.fillStyle = "#d3202f"; pen.beginPath(); pen.arc(338, 96, 42, 0, 7); pen.fill(); pen.strokeStyle = "#ffffff"; pen.lineWidth = 5; pen.beginPath(); pen.arc(306, 78, 44, -0.45, 1.1); pen.stroke();
+    pen.fillStyle = "#ffd36b"; for (const [x, y, size] of [[72, 66, 26], [446, 190, 26], [84, 196, 15], [440, 52, 15]]) { pen.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, l = k % 2 ? size * 0.42 : size; pen.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); } pen.fill(); }
+  }), tvOut = STAND + 9.2;
   frame(15.2, 7.9, screenAt, tvOut + 0.35, 13.5, gloom); slab(14.6, 7.3, screenAt, tvOut, 13.5, new THREE.MeshBasicMaterial({ map: tv.t, color: new THREE.Color(1.25, 1.25, 1.25) }));
-  let shown = "";
-  function showBoard(board = { score: "0/0", need: "", name: "" }) {
-    const text = `${board.score}|${board.need}|${board.name}`; if (text === shown) return; shown = text;
-    const { pen } = tv, sky2 = pen.createLinearGradient(0, 0, 0, 256); sky2.addColorStop(0, christmas ? "#6e0f1f" : "#0d3f96"); sky2.addColorStop(1, "#070d1c"); pen.fillStyle = sky2; pen.fillRect(0, 0, 512, 256);
-    pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillStyle = "#ffffff"; pen.font = "800 118px 'Trebuchet MS', Arial, sans-serif"; pen.fillText(board.score, 256, 88, 480);
-    pen.fillStyle = "#ffd36b"; pen.font = "700 46px 'Trebuchet MS', Arial, sans-serif"; pen.fillText(board.need, 256, 172, 480); pen.fillStyle = "#c9d6ee"; pen.font = "600 34px 'Trebuchet MS', Arial, sans-serif"; pen.fillText(board.name && `Bowling: ${board.name}`, 256, 224, 480);
-    tv.t.needsUpdate = true;
-  }
 
   // Fielders, and an umpire in a white coat. Everyone faces the batter.
   const player = join([new THREE.CapsuleGeometry(0.23, 0.42, 4, 10).translate(0, 1.16, 0), KIND.shirt], ...[-1, 1].flatMap((i) => [[new THREE.CapsuleGeometry(0.1, 0.62, 4, 8).translate(i * 0.13, 0.42, 0), KIND.shirt], [new THREE.CapsuleGeometry(0.07, 0.46, 4, 8).rotateX(-0.75).rotateZ(i * 0.2).translate(i * 0.3, 1.14, 0.2), KIND.shirt], [new THREE.SphereGeometry(0.085, 8, 6).translate(i * 0.35, 0.95, 0.42), KIND.skin], [new THREE.SphereGeometry(0.12, 8, 6).scale(1, 0.6, 1.6).translate(i * 0.13, 0.07, 0.05), KIND.hair]]),
@@ -296,7 +305,7 @@ export function createScene(canvas, christmas) {
   // Grass that is really there, near the pitch.
   const blade = new THREE.BufferGeometry();
   { const p = [], n = []; for (let i = 0; i < 4; i++) { const a = i * 1.7, x = Math.cos(a), z = Math.sin(a), ox = Math.sin(i * 5) * 0.045, oz = Math.cos(i * 3) * 0.045; p.push(ox - x * 0.006, 0, oz - z * 0.006, ox + x * 0.006, 0, oz + z * 0.006, ox + z * 0.012, 0.026 + i * 0.004, oz + x * 0.012); n.push(0, 1, 0, 0, 1, 0, 0, 1, 0); } blade.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); blade.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); }
-  const blades = light ? 16000 : 60000, straw = new THREE.Color(christmas ? "#8fb0a4" : "#8bab45"), lawnAt = new THREE.Vector2();
+  const blades = light ? 9000 : 24000, straw = new THREE.Color(christmas ? "#8fb0a4" : "#8bab45"), lawnAt = new THREE.Vector2();
   const spotOf = (i) => { const near = steady(i * 7) ** 1.7, z = 6 - 24 * near; return [(steady(i * 7 + 1.3) * 2 - 1) * (4 + (6 - z) * 0.75), z]; };
   // Lit as if it faced the sky, like the turf below it. Otherwise half the blades would be black.
   const upright = (m) => { const before = m.onBeforeCompile; m.onBeforeCompile = (shader) => { before(shader); shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", "normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);"); }; return m; };
@@ -328,27 +337,6 @@ export function createScene(canvas, christmas) {
   function lampGlow() { return lampGlow.m ??= new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff3d6").multiplyScalar(7), fog: false }); }
   const beams = [-1, 1].flatMap((side) => [[side * -9, 0, -34], [side * 30, 0, -40]].map(([x, y, z]) => ({ from: new THREE.Vector3(side * 20, 23.4, -88), to: new THREE.Vector3(x, y, z) })));
 
-  // ---- 5. Planar reflections: the scene drawn again, upside down, as a faint sheen on the far grass, the way floodlit turf looks from low down ----
-  const mirror = new Reflector(new THREE.PlaneGeometry(150, 120), { textureWidth: 512, textureHeight: 512, multisample: 0, clipBias: 0.002, shader: {
-    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 }, winter: { value: winter } },
-    vertexShader: `uniform mat4 textureMatrix;varying vec4 at;varying vec3 p;void main(){at=textureMatrix*vec4(position,1.);p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D tDiffuse;uniform float time,winter;varying vec4 at;varying vec3 p;${NOISE}${MOWN}
-      void main(){float away=length(p.xz-vec2(0.,${CENTRE.toFixed(1)}));if(away>${(BOUNDARY - 0.2).toFixed(1)})discard;
-        vec2 uv=at.xy/at.w;float grain=noise(p.xz*vec2(16.,5.));vec3 r=vec3(0.);float all=0.;
-        // Grass smears a reflection up and down, so take a tall, thin set of samples.
-        for(int i=0;i<9;i++){float k=(float(i)-4.+hash(gl_FragCoord.xy+float(i))-.5)/4.;float w=1.-abs(k)*.75;r+=min(texture2D(tDiffuse,uv+vec2((grain-.5)*.012,k*.09)).rgb,vec3(1.8))*w;all+=w;}
-        float slope=normalize(cameraPosition-p).y,f=pow(1.-slope,5.);
-        float strength=.1*f*smoothstep(12.,34.,distance(cameraPosition,p))*(1.+.4*mown(p.xz))*smoothstep(1.35,2.4,abs(p.x));
-        gl_FragColor=vec4(r/all,clamp(strength,0.,.6));}`,
-  } });
-  mirror.material.transparent = true; mirror.material.depthWrite = false;
-  mirror.rotation.x = -Math.PI / 2; mirror.position.set(0, 0.035, -20); scene.add(mirror);
-  mirror.renderOrder = 1; const reflect = mirror.onBeforeRender, hidden = [lawnBlades, snowfall].filter(Boolean);
-  mirror.onBeforeRender = function (...args) { // blades and flakes are too fine to see in a reflection, so save the work
-    const shown = hidden.map((m) => m.visible); hidden.forEach((m) => { m.visible = false; });
-    reflect.apply(this, args); hidden.forEach((m, i) => { m.visible = shown[i]; });
-  };
-
   // ---- Players, stumps and ball ----
   const team = {}, batter = figures.batter(christmas);
   batter.root.scale.setScalar(U); batter.root.position.set(-0.64, 0, 0.95); scene.add(batter.root);
@@ -362,9 +350,9 @@ export function createScene(canvas, christmas) {
   const sparkMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), 160); sparkMesh.frustumCulled = false; sparkMesh.setColorAt(0, tint.set("#ffffff")); scene.add(sparkMesh);
   let past = [];
 
-  // ---- The chain: draw, 4. beams, 3. bloom, tone mapping, 6. colour grading ----
+  // ---- The chain: draw, 4. beams, 3. bloom, tone mapping, 5. colour grading ----
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: light ? 2 : 4 }); target.depthTexture = new THREE.DepthTexture(4, 4);
-  const composer = new EffectComposer(renderer, target), beamPass = new BeamPass(camera, beams, christmas ? "#d5e4ff" : "#ffe9c4", light ? 16 : 26), bloomPass = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.3, 1.25);
+  const composer = new EffectComposer(renderer, target), beamPass = new BeamPass(camera, beams, christmas ? "#d5e4ff" : "#ffe9c4", light ? 12 : 16), bloomPass = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.3, 1.25);
   const gradePass = new ShaderPass({ uniforms: { tDiffuse: { value: null }, lift: { value: new THREE.Vector3() }, gain: { value: new THREE.Vector3(1, 1, 1) }, contrast: { value: 1 }, saturation: { value: 1 }, edge: { value: 0.34 }, time: clock },
     vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform vec3 lift,gain;uniform float contrast,saturation,edge,time;
@@ -377,11 +365,11 @@ export function createScene(canvas, christmas) {
     for (const { material, maps, plain, colour } of textured) { for (const k in maps) material[k] = effects.pbr ? maps[k] : null; material.color.set(effects.pbr ? colour : plain); material.needsUpdate = true; }
     scene.environment = effects.pbr ? surroundings.texture : null;
     scene.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
-    beamPass.enabled = effects.volumetric; bloomPass.enabled = effects.bloom; mirror.visible = effects.reflections; gradePass.enabled = effects.grading;
+    beamPass.enabled = effects.volumetric; bloomPass.enabled = effects.bloom; gradePass.enabled = effects.grading;
   }
 
   function resize() {
-    const ratio = Math.min(devicePixelRatio || 1, light ? 1.5 : 1.75) * stats.scale;
+    const ratio = Math.min(devicePixelRatio || 1, 1.5) * stats.scale;
     half = innerWidth / innerHeight * 300;
     renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
     composer.setPixelRatio(ratio); composer.setSize(innerWidth, innerHeight);
@@ -410,18 +398,14 @@ export function createScene(canvas, christmas) {
   }
   const sparksAt = (at, count) => Array.from({ length: count }, (_, i) => { const a = i * 2.4, up = 1 - 2 * (i + 0.5) / count, r = Math.sqrt(1 - up * up), v = 7 + Math.random() * 9; return { x: at.x, y: at.y, z: at.z, dx: Math.cos(a) * r * v, dy: up * v + 4, dz: Math.sin(a) * r * v, age: 0, life: 0.9 + Math.random() * 0.7, colour: BULBS[i % 4] }; });
 
+  const pace = makePacer(stats);
   const hand = new THREE.Vector3(), goal = { lift: new THREE.Vector3(), gain: new THREE.Vector3() };
-  let last = 0, close = 0, frames = 0, spent = 0, slow = 0, spin = 0, gone = 0, cheer = 0;
+  let last = 0, close = 0, spin = 0, gone = 0, cheer = 0;
   function draw(state, now) {
     const dt = Math.min((now - last) / 1000, 0.1) || 0; last = now;
-    frames++; spent += dt;
-    if (spent > 0.6) { // a slow machine gets fewer pixels, never a slower ball
-      stats.fps = Math.round(frames / spent); frames = spent = 0;
-      slow = stats.fps < 38 ? slow + 1 : 0;
-      if (slow > 2 && stats.scale > 0.5) { slow = 0; stats.scale = Math.max(stats.scale * 0.8, 0.5); resize(); }
-    }
-    showBoard(state.board); if (!still) { boards.t.offset.x = (now / 1000 * 0.004) % 1; ribbon.t.offset.x = (now / 1000 * 0.12) % 1; }
-    clock.value = now / 1000 % 1000; party.value = state.party; mirror.material.uniforms.time.value = beamPass.walk.material.uniforms.time.value = still ? 0 : clock.value;
+    if (pace(now)) resize(); // a slow machine gets fewer pixels, never a slower ball
+    if (!still) { ribbon.t.offset.x = (now / 1000 * 0.12) % 1; }
+    clock.value = now / 1000 % 1000; party.value = state.party; beamPass.walk.material.uniforms.time.value = still ? 0 : clock.value;
 
     // The camera flies down the pitch to meet each new bowler, and is back before the ball is bowled.
     const want = state.intro > 0.02 ? 1 : 0;
@@ -479,7 +463,7 @@ export function createScene(canvas, christmas) {
   function dispose() {
     scene.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) o.material.dispose(); });
     for (const { maps } of textured) Object.values(maps).forEach((t) => t.dispose());
-    for (const { t } of [boards, ribbon, tv]) t.dispose(); surroundings.dispose(); mirror.dispose(); target.dispose(); composer.dispose(); beamPass.dispose(); bloomPass.dispose();
+    for (const { t } of [boards, ribbon, tv]) t.dispose(); surroundings.dispose(); target.dispose(); composer.dispose(); beamPass.dispose(); bloomPass.dispose();
   }
   resize(); apply();
   return { draw, resize, ballAt, flight, sparksAt, apply, dispose };

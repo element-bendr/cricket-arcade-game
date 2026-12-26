@@ -51,7 +51,6 @@ function showScore() {
   $("runs").textContent = `${match.runs}/${match.wickets}`;
   $("need").textContent = match.runs >= match.target ? "You've won" : `${match.target - match.runs} to win`;
   $("overs").textContent = `${overs(match.balls)} / 3 overs`;
-  view.board = { score: $("runs").textContent, need: $("need").textContent, name: bowlers?.[Math.min(overOf(match.balls), OVERS - 1)].name ?? "" };
 }
 
 function call(text, kind = "") {
@@ -316,7 +315,7 @@ showSound();
 $("loading").hidden = true;
 requestAnimationFrame(frame);
 
-// Switches for the six effects, and the frame rate. For testing only: add ?effects=on to the address.
+// Switches for the effects, and the frame rate. For testing only: add ?effects=on to the address.
 if (solid && new URLSearchParams(location.search).get("effects") === "on") {
   const { effects, stats } = solid, boxes = [...document.querySelectorAll("#effects input")];
   $("effects").hidden = false;
