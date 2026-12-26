@@ -155,3 +155,10 @@ test("sharpness drops on a slow machine, returns when it can, and ignores a capp
   runPacer(...hidden, 60, () => 2); // a background tab
   assert.equal(hidden[0].scale, 1);
 });
+
+test("every bowler has something to say", () => {
+  for (const { name, out, six, four } of [...team(true), ...team(false)]) for (const lines of [out, six, four]) {
+    assert.ok(lines.length >= 2, name);
+    for (const line of lines) assert.ok(line.length <= 48, line);
+  }
+});

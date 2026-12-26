@@ -70,7 +70,7 @@ function introduce() {
   const { look, name, hint } = bowlers[over];
   Object.assign(view, { look, intro: 0, arm: 0, ball: null, broken: 0 });
   call("");
-  $("quip").textContent = "";
+  say("", "");
   $("over").textContent = `Over ${over + 1} of ${OVERS}`;
   $("name").textContent = name;
   $("hint").textContent = hint;
@@ -78,11 +78,17 @@ function introduce() {
   playEntrance(bowlers[over].kind);
 }
 
+/** A speech bubble over the bowler. It stays up until the next ball is on its way. */
+function say(who, words) {
+  $("who-says").textContent = who;
+  $("words").textContent = words;
+  $("quip").hidden = !words;
+}
+
 const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];
 
 function bowl() {
   $("intro").hidden = true;
-  $("quip").textContent = "";
   view.intro = 0;
   phase = "bowling";
   clock = 0;
@@ -129,9 +135,10 @@ function finish() {
   Object.assign(ending, { bowled, side: swing?.side ?? ball.side, time: ending.runs === 6 ? 1.15 : 0.95, struck: swing && !ball.wide && !bowled });
   if (ending.text.startsWith("Lucky")) ending.side = ball.side;
   call(ending.text, ending.out ? "out" : ending.runs >= 4 ? "big" : "");
-  if (ending.out || ending.runs === 6) $("quip").textContent = `${bowlers[over].name}: “${pick(ending.out ? bowlers[over].out : bowlers[over].six)}”`;
+  const { name, out, six, four } = bowlers[over], lines = ending.out ? out : { 6: six, 4: four }[ending.runs];
+  if (lines) say(name, pick(lines));
   if (ending.out) playOut();
-  if (before < match.target && match.runs >= match.target) $("quip").textContent = challenge ? `You've passed ${challenge.name}! Now rub it in.` : "Target reached! Now bat for your best score.";
+  if (before < match.target && match.runs >= match.target) say("Target reached", challenge ? `You've passed ${challenge.name}! Now rub it in.` : "Now bat for your best score.");
   if (ending.runs >= 4) {
     playCheer(ending.runs);
     view.party = 1;
@@ -142,7 +149,7 @@ function finish() {
 function showResult() {
   phase = "menu";
   view.ball = null;
-  $("quip").textContent = "";
+  say("", "");
   call("");
   const record = !challenge && match.runs > best; // a challenge can be replayed, so it does not count
   if (record) { best = match.runs; saved.set("cricket-best", best); }
@@ -199,6 +206,7 @@ function step(ms) {
     view.arm = Math.min(clock / runUp, 1);
     const flown = clock - runUp;
     if (flown < 0) return;
+    if (!$("quip").hidden) say("", "");
     view.ball = scene.ballAt(ball, flown / ball.travel);
     const met = swing && Math.abs(swing.offset) <= 190 && flown >= ball.travel;
     if (met || flown >= ball.travel + LATEST) finish();
