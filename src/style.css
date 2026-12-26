@@ -107,6 +107,7 @@ kbd { padding: 1px 7px; border: 1px solid #aab4c6; border-radius: 4px; backgroun
 #effects button { margin: 8px 16px 4px; font-size: 15px; }
 #speed { width: 250px; min-height: 4.4em; margin: 0; padding: 6px 16px 12px; font-size: 13px; }
 @media (max-height: 420px) {
-  #quip { max-width: none; padding: 5px 14px 6px; font-size: 17px; white-space: nowrap; }
+  #call { top: 37%; }
+  #quip { bottom: 67.5%; max-width: none; padding: 5px 14px 6px; font-size: 17px; white-space: nowrap; }
   #who-says { display: inline; margin-right: 6px; }
 }

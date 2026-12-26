@@ -85,7 +85,15 @@ function say(who, words) {
   $("quip").hidden = !words;
 }
 
-const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];
+const used = new Map();
+/** A line at random, going through all of them before any comes round again. */
+function pick(lines) {
+  let left = used.get(lines);
+  if (!left?.length) left = lines.filter((line) => lines.length < 2 || line !== used.get(`last ${lines[0]}`));
+  const [line] = left.splice(Math.floor(Math.random() * left.length), 1);
+  used.set(lines, left); used.set(`last ${lines[0]}`, line);
+  return line;
+}
 
 function bowl() {
   $("intro").hidden = true;
@@ -135,7 +143,8 @@ function finish() {
   Object.assign(ending, { bowled, side: swing?.side ?? ball.side, time: ending.runs === 6 ? 1.15 : 0.95, struck: swing && !ball.wide && !bowled });
   if (ending.text.startsWith("Lucky")) ending.side = ball.side;
   call(ending.text, ending.out ? "out" : ending.runs >= 4 ? "big" : "");
-  const { name, out, six, four } = bowlers[over], lines = ending.out ? out : { 6: six, 4: four }[ending.runs];
+  const { name, says } = bowlers[over];
+  const lines = ending.out ? says.out : ball.wide ? swing && says.wide : { 6: says.six, 4: says.four, 2: says.tame, 1: says.tame }[ending.runs];
   if (lines) say(name, pick(lines));
   if (ending.out) playOut();
   if (before < match.target && match.runs >= match.target) say("Target reached", challenge ? `You've passed ${challenge.name}! Now rub it in.` : "Now bat for your best score.");

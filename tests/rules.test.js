@@ -151,14 +151,27 @@ test("sharpness drops on a slow machine, returns when it can, and ignores a capp
   const machine = fresh();
   assert.ok(runPacer(...machine, 20, slowCard) < 1);
   assert.equal(runPacer(...machine, 60, () => 60), 1);
+  assert.ok(!machine[0].struggling);
+  const weak = fresh();
+  runPacer(...weak, 60, (scale) => 14 / scale);
+  assert.ok(weak[0].struggling && weak[0].scale < 0.6);
+  const stuck = fresh();
+  runPacer(...stuck, 60, () => 20);
+  assert.ok(stuck[0].struggling && stuck[0].scale === 1);
+  const saver = fresh(); // a battery saver holding the screen at 30
+  runPacer(...saver, 60, () => 30);
+  assert.ok(!saver[0].struggling);
   const hidden = fresh();
   runPacer(...hidden, 60, () => 2); // a background tab
   assert.equal(hidden[0].scale, 1);
 });
 
-test("every bowler has something to say", () => {
-  for (const { name, out, six, four } of [...team(true), ...team(false)]) for (const lines of [out, six, four]) {
-    assert.ok(lines.length >= 2, name);
-    for (const line of lines) assert.ok(line.length <= 48, line);
+test("every bowler has plenty to say, and it fits a phone", () => {
+  const all = [];
+  for (const { name, says } of [...team(true), ...team(false)]) for (const [when, fewest] of Object.entries({ out: 6, six: 5, four: 5, tame: 4, wide: 3 })) {
+    assert.ok(says[when].length >= fewest, `${name} ${when}`);
+    for (const line of says[when]) assert.ok(line.length <= 46, line);
+    all.push(...says[when]);
   }
+  assert.ok(new Set(all).size >= 130);
 });

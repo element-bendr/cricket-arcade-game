@@ -3,8 +3,12 @@
 const WINDOW = 700; // milliseconds in one reading
 export const LEAST = 0.55;
 
-/** Returns a function to call each frame with the time. It answers true when `stats.scale` has changed. */
+/**
+ * Returns a function to call each frame with the time. It answers true when `stats.scale` has changed.
+ * Below 40 frames a second with no pixels left to give, or below 28 when fewer pixels do not help, it sets `stats.struggling`.
+ */
 export function makePacer(stats) {
+  const lowest = LEAST * 1.05;
   let start = null, last = 0, frames = 0, slow = 0, fine = 0, patience = 6, trial = null, rest = 0;
   const begin = (now) => { start = last = now; frames = 0; };
   return (now) => {
@@ -18,13 +22,14 @@ export function makePacer(stats) {
       const { from, fps: old, settle } = trial;
       if (settle) { trial.settle--; return false; }
       trial = null;
-      if (stats.scale < from && fps < old * 1.07) { stats.scale = from; rest = 40; slow = 0; return true; } // no: something else sets the pace
+      if (stats.scale < from && fps < old * 1.07) { stats.scale = from; rest = 40; slow = 0; if (fps < 28) stats.struggling = true; return true; } // no: something else sets the pace
       if (stats.scale > from && fps < 52) { stats.scale = from; patience = Math.min(patience * 2, 90); fine = 0; return true; } // too much: go back, and wait longer next time
     }
     if (rest > 0) { rest--; return false; }
     slow = fps < 50 ? slow + 1 : 0; fine = fps > 56 ? fine + 1 : 0;
-    if (slow >= 3 && stats.scale > LEAST) stats.scale = Math.max(stats.scale * 0.82, LEAST);
+    if (slow >= 3 && stats.scale > lowest) stats.scale = Math.max(stats.scale * 0.82, LEAST);
     else if (fine >= patience && stats.scale < 1) stats.scale = Math.min(stats.scale / 0.82, 1);
+    if (slow >= 3 && fps < 40 && stats.scale <= lowest) stats.struggling = true;
     if (stats.scale === before) return false;
     slow = fine = 0; trial = { from: before, fps, settle: 1 };
     return true;

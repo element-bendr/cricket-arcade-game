@@ -398,11 +398,13 @@ export function createScene(canvas, christmas) {
   }
   const sparksAt = (at, count) => Array.from({ length: count }, (_, i) => { const a = i * 2.4, up = 1 - 2 * (i + 0.5) / count, r = Math.sqrt(1 - up * up), v = 7 + Math.random() * 9; return { x: at.x, y: at.y, z: at.z, dx: Math.cos(a) * r * v, dy: up * v + 4, dz: Math.sin(a) * r * v, age: 0, life: 0.9 + Math.random() * 0.7, colour: BULBS[i % 4] }; });
 
+  let eased = false; // the beams, the glow and the blades of grass are the first to go on a weak phone
   const pace = makePacer(stats);
   const hand = new THREE.Vector3(), goal = { lift: new THREE.Vector3(), gain: new THREE.Vector3() };
   let last = 0, close = 0, spin = 0, gone = 0, cheer = 0;
   function draw(state, now) {
     const dt = Math.min((now - last) / 1000, 0.1) || 0; last = now;
+    if (stats.struggling && !eased) { eased = true; beamPass.enabled = bloomPass.enabled = lawnBlades.visible = false; }
     if (pace(now)) resize(); // a slow machine gets fewer pixels, never a slower ball
     if (!still) { ribbon.t.offset.x = (now / 1000 * 0.12) % 1; }
     clock.value = now / 1000 % 1000; party.value = state.party; beamPass.walk.material.uniforms.time.value = still ? 0 : clock.value;
