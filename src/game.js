@@ -1,10 +1,16 @@
 import { lineup, team } from "./bowlers.js";
 import { NAME_LENGTH, newSeed, readChallenge, tidyName, writeChallenge } from "./challenge.js";
 import { KINDS, OVERS, TARGET, WICKETS, delivery, dice, isChristmas, newMatch, outcome, overOf, overs, play } from "./rules.js";
-import { createScene } from "./scene.js";
+import { createScene as createFlatScene } from "./scene.js";
 import { playCheer, playEntrance, playHit, playJingle, playOut, setSound, wakeSound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
+
+// The 3D ground needs WebGL 2 and the three.js library. Without either, the flat one is used.
+let solid = null;
+if (new URLSearchParams(location.search).get("look") !== "flat" && document.createElement("canvas").getContext("webgl2")) {
+  try { solid = await import("./scene3d.js"); } catch (error) { console.warn("No 3D ground:", error); }
+}
 // Add ?season=christmas or ?season=normal to the address to see either one.
 const season = new URLSearchParams(location.search).get("season");
 const christmasNow = season ? season === "christmas" : isChristmas(new Date());
@@ -13,7 +19,8 @@ let christmas, scene, bowlers;
 function setSeason(value) {
   if (christmas === value) return;
   christmas = value;
-  scene = createScene($("ground"), christmas);
+  scene?.dispose?.();
+  scene = (solid?.createScene ?? createFlatScene)($("ground"), christmas);
 }
 
 const HOME = "https://element-bendr.github.io/cricket-arcade-game/";
@@ -185,7 +192,7 @@ function step(ms) {
   view.swing = phase === "menu" ? 0 : turn * (swing?.side === "left" ? -1 : 1);
 
   if (phase === "intro") {
-    view.intro = Math.min(clock / 350, (INTRO - clock) / 250, 1);
+    view.intro = Math.max(Math.min(clock / 350, (INTRO - clock) / 250, 1), 0.001);
     if (clock > INTRO) bowl();
   } else if (phase === "bowling") {
     const { runUp } = KINDS[bowlers[over].kind];
@@ -202,7 +209,7 @@ function step(ms) {
       view.ball = scene.flight(ending, t);
       if (ending.runs === 6 && !ending.burst && t > ending.time) {
         ending.burst = true;
-        view.sparks.push(...scene.sparksAt(view.ball.x, view.ball.y, 46));
+        view.sparks.push(...scene.sparksAt(view.ball, 46));
       }
       if (t > ending.time) view.ball = null;
     } else view.ball = null;
@@ -231,7 +238,7 @@ function showSound() {
 }
 
 addEventListener("keydown", (event) => {
-  if (event.target instanceof HTMLInputElement) return; // typing a name
+  if (event.target instanceof HTMLInputElement && event.target.type !== "checkbox") return; // typing a name
   const side = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" }[event.code];
   if (!side || event.repeat) return;
   event.preventDefault();
@@ -305,4 +312,21 @@ $("who").value = saved.get("cricket-name") ?? "";
 challenge = readChallenge(location.hash);
 showMenu();
 showSound();
+$("loading").hidden = true;
 requestAnimationFrame(frame);
+
+// The switches for the six effects.
+if (solid) {
+  const { effects, stats } = solid, boxes = [...document.querySelectorAll("#effects input")];
+  $("effects").hidden = false;
+  const flip = (box, on) => { effects[box.name] = box.checked = on; };
+  for (const box of boxes) box.addEventListener("change", () => { effects[box.name] = box.checked; scene.apply(); showAll(); });
+  const showAll = () => { $("all").textContent = boxes.every((box) => box.checked) ? "Turn all off" : "Turn all on"; };
+  $("all").addEventListener("click", () => { const on = !boxes.every((box) => box.checked); boxes.forEach((box) => flip(box, on)); scene.apply(); showAll(); });
+  addEventListener("keydown", (event) => {
+    const box = boxes[Number(event.key) - 1];
+    if (!box || event.repeat || event.ctrlKey || event.metaKey || event.altKey || (event.target instanceof HTMLInputElement && event.target.type !== "checkbox")) return;
+    flip(box, !box.checked); scene.apply(); showAll();
+  });
+  setInterval(() => { if ($("effects").open) $("speed").textContent = `${stats.fps} frames a second. ${effects.instancing ? `${stats.copies.toLocaleString()} copies, ${stats.people.toLocaleString()} of them fans, ` : ""}${stats.calls} draw calls.${stats.scale < 1 ? " Sharpness lowered to keep up." : ""}`; }, 500);
+}

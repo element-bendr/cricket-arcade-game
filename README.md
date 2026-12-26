@@ -44,14 +44,17 @@ Every six makes that bowler 5% faster, up to 15%.
 
 ## How it's made
 
-Plain JavaScript and one canvas. There are no libraries, images or sound files: the ground is drawn in code and every sound is made in the browser.
+The 3D ground uses [three.js](https://threejs.org), loaded from a CDN. Every model, texture and sound is made in code, so there are no asset files. Without WebGL 2 the game falls back to a flat ground drawn on a canvas; add `?look=flat` to see it.
 
 | File | Job |
 | --- | --- |
 | `src/rules.js` | The match rules, with no drawing, so they can be tested |
 | `src/bowlers.js` | The bowlers' names and what they say |
 | `src/challenge.js` | Writes and reads challenge links |
-| `src/scene.js` | Draws the ground, players and ball |
+| `src/scene3d.js` | The 3D ground, its six effects and the camera |
+| `src/figures.js` | The players in 3D |
+| `src/surfaces.js` | PBR textures made from noise |
+| `src/scene.js` | The flat ground, players and ball |
 | `src/sound.js` | Bat, crowd, bowler entrances and sleigh bells |
 | `src/game.js` | Controls, timing and the scoreboard |
 
