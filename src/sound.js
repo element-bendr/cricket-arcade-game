@@ -55,12 +55,12 @@ export function playOut() {
   [330, 262, 196].forEach((f, i) => tone(f, audio.currentTime + 0.15 + i * 0.17, 0.3, 0.12, "triangle"));
 }
 /** A few notes for each new bowler: a skip, a gallop and a drum roll. */
-export function playEntrance(over) {
+export function playEntrance(kind) {
   if (!ready()) return;
   const notes = [[880, 0], [1175, 0.12], [1480, 0.24], [1175, 0.42]];
   const hooves = [[150, 0], [190, 0.09], [150, 0.28], [190, 0.37], [150, 0.56], [190, 0.65]];
   const boss = [[98, 0], [98, 0.3], [98, 0.6], [147, 0.75]];
-  for (const [note, wait] of [notes, hooves, boss][over]) tone(note, audio.currentTime + wait, over === 2 ? 0.4 : 0.14, over ? 0.3 : 0.1, over ? "triangle" : "sine");
+  for (const [note, wait] of { spin: notes, pace: hooves, tricks: boss }[kind]) tone(note, audio.currentTime + wait, kind === "tricks" ? 0.4 : 0.14, kind === "spin" ? 0.1 : 0.3, kind === "spin" ? "sine" : "triangle");
 }
 /** "Jingle Bells" (James Pierpont, 1857), as sleigh-bell notes. */
 export function playJingle() {

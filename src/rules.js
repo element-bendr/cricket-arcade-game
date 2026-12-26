@@ -5,19 +5,20 @@ export const WICKETS = 3;
 export const TARGET = 60;
 
 /**
- * One bowler for each over. `travel` lists the times a ball can take from hand
+ * The three kinds of bowler. `travel` lists the times a ball can take from hand
  * to bat, in milliseconds. `turns` is how often it spins across to the other side.
  */
-export const BOWLERS = [
-  { kind: "spin", runUp: 950, travel: [1300, 1450, 1650], wide: 0.12, turns: 0.55, loop: 165 },
-  { kind: "pace", runUp: 1300, travel: [760, 820, 880], wide: 0.12, turns: 0, loop: 95 },
-  { kind: "tricks", runUp: 1100, travel: [760, 1200, 1700], wide: 0.2, turns: 0.4, loop: 118 },
-];
+export const KINDS = {
+  spin: { runUp: 950, travel: [1300, 1450, 1650], wide: 0.12, turns: 0.55, loop: 165 },
+  pace: { runUp: 1300, travel: [760, 820, 880], wide: 0.12, turns: 0, loop: 95 },
+  tricks: { runUp: 1100, travel: [760, 1200, 1700], wide: 0.2, turns: 0.4, loop: 118 },
+};
+export const OVERS = 3;
 
 /** No ball is quicker than this, in milliseconds. */
 export const FASTEST = 680;
 
-export const overOf = (balls) => Math.min(Math.floor(balls / 6), BOWLERS.length - 1);
+export const overOf = (balls) => Math.min(Math.floor(balls / 6), OVERS - 1);
 
 /**
  * The dice for one ball of a match. The same seed, over and place in the over always
@@ -33,10 +34,10 @@ export function dice(seed, over, place) {
   };
 }
 
-/** What comes down for ball number `n`. `random` returns 0 to 1. `side` is where the ball ends up.
+/** One ball from a bowler of this kind. `random` returns 0 to 1. `side` is where the ball ends up.
  * `anger` is how many sixes this bowler has gone for: each one makes them bowl 5% faster, up to 15%. */
-export function delivery(n, random = Math.random, anger = 0) {
-  const bowler = BOWLERS[overOf(n)];
+export function delivery(kind, random = Math.random, anger = 0) {
+  const bowler = KINDS[kind];
   const side = random() < 0.5 ? "left" : "right";
   const wide = random() < bowler.wide;
   const usual = bowler.travel[Math.floor(random() * bowler.travel.length)];
@@ -64,7 +65,7 @@ export function outcome(ball, swing) {
   return { runs: 1, out: false, text: "Quick single" };
 }
 
-export const newMatch = (target = TARGET) => ({ target, runs: 0, balls: 0, wickets: 0, sixes: 0, fours: 0, spells: BOWLERS.map(() => ({ runs: 0, wickets: 0, sixes: 0 })), result: null });
+export const newMatch = (target = TARGET) => ({ target, runs: 0, balls: 0, wickets: 0, sixes: 0, fours: 0, spells: Array.from({ length: OVERS }, () => ({ runs: 0, wickets: 0, sixes: 0 })), result: null });
 
 /** The match after one more ball. */
 export function play(match, ball) {

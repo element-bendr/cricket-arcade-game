@@ -1,6 +1,6 @@
 # Cricket Arcade
 
-A one-minute cricket game for the browser: three overs, three wickets, 60 to win. Each over brings a different bowler, and from 1 December to 6 January Santa's team takes over.
+A one-minute cricket game for the browser: three overs, three wickets, 60 to win. Each over brings a different bowler, and from 1 December to 6 January Santa's team joins in.
 
 **[Play it](https://element-bendr.github.io/cricket-arcade-game/)** on a phone or a computer.
 
@@ -32,11 +32,13 @@ The balls, your score and your name are all in the link, so there's no server or
 
 ## The bowlers
 
-| Over | In season | Rest of the year | Style |
+Every match draws three at random: one of each kind, in any order. Outside Christmas, only the usual ones play.
+
+| Kind | Christmas | Usual | Style |
 | --- | --- | --- | --- |
-| 1 | Twinkle the elf | Uncle Twirl | Slow spin. More than half the balls turn to the other side after the bounce |
-| 2 | Blitzen the reindeer | Thunder | Fast and straight, all the time |
-| 3 | Santa | The Fox | Fast, medium and slow balls with no warning, and more wides |
+| Spin | Twinkle the elf | Uncle Twirl | Slow. More than half the balls turn to the other side after the bounce |
+| Pace | Blitzen the reindeer | Thunder | Fast and straight, all the time |
+| Tricks | Santa | The Fox | Fast, medium and slow balls with no warning, and more wides |
 
 Every six makes that bowler 5% faster, up to 15%.
 
