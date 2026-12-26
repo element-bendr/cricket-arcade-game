@@ -57,15 +57,15 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 export function makeSurfaces(christmas) {
   return {
-    // Two mown stripes, light and dark.
+    // Turf. The mown squares are added on the ground itself.
     grass: surface({
       size: 512, bump: 5, height: (x, y) => layers(x, y, 32, 4),
-      colour: (h, x, y) => mix(mix([22, 66, 34], [58, 120, 58], h), christmas ? [170, 195, 200] : [96, 128, 60], Math.max(layers(x, y, 6, 3) - 0.5, 0) * (christmas ? 0.9 : 0.6)).map((v) => v * (x < 0.5 ? 1.14 : 0.88)),
+      colour: (h, x, y) => mix(mix([24, 74, 34], [62, 128, 56], h), [104, 132, 62], Math.max(layers(x, y, 6, 3) - 0.5, 0) * 0.6),
       rough: (h) => 0.75 + h * 0.25,
     }),
     // Dry, cracked clay.
     clay: surface({
-      bump: 4, height: (x, y) => (1 - (1 - Math.min(crack(x, y, 9) * 16, 1)) * Math.max(layers(x, y, 4, 2) * 2 - 0.75, 0)) * 0.45 + layers(x, y, 16, 4) * 0.55,
+      bump: 4, height: (x, y) => (1 - (1 - Math.min(crack(x, y, 9) * 16, 1)) * Math.max(layers(x, y, 4, 2) * 1.5 - 0.72, 0)) * 0.45 + layers(x, y, 16, 4) * 0.55,
       colour: (h, x, y) => mix([96, 74, 46], [214, 184, 132], Math.min(h * 1.15, 1)).map((v) => v * (0.9 + layers(x, y, 5, 3) * 0.2)),
       rough: (h) => 0.95 - h * 0.25,
     }),

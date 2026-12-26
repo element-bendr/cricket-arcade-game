@@ -19,7 +19,7 @@ const DEPTH = PITCH / 2.1;    // camera to batter
 const EYE = (505 - 190) * U;  // camera height
 const FOCAL = DEPTH / U;
 const BULBS = ["#ffc845", "#ff4a3d", "#46e08c", "#5aa2ff"];
-const CENTRE = -6, BOUNDARY = 58, STAND = 68;
+const CENTRE = -6, BOUNDARY = 56, STAND = 64;
 
 /** On-off switches for the six effects, shared with the buttons on the page. */
 export const effects = { instancing: true, pbr: true, bloom: true, volumetric: true, reflections: true, grading: true };
@@ -29,13 +29,15 @@ const steady = (n) => { const x = Math.sin(n * 127.1) * 43758.5; return x - Math
 const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const small = () => matchMedia("(pointer: coarse)").matches;
 
-// Where the ground is wet or icy. The grass and the mirror both use it, so blades never grow through ice.
-const wet = (x, z) => smooth(0.12, 0.5, Math.sin(x * 0.42 + 1.3) * Math.sin(z * 0.27 + 0.7) + 0.5 * Math.sin(x * 0.17 - z * 0.21));
-const WET = `float wet(vec2 p){return smoothstep(.12,.5,sin(p.x*.42+1.3)*sin(p.y*.27+.7)+.5*sin(p.x*.17-p.y*.21));}`;
+const NOISE = `float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}
+  float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}`;
+// Mown squares, light and dark, 5 metres across. The turf and the blades standing on it share the pattern.
+const mown = (x, z) => (smooth(-0.12, 0.12, Math.sin(x * Math.PI / 5)) * 2 - 1) * (smooth(-0.12, 0.12, Math.sin(z * Math.PI / 5)) * 2 - 1);
+const MOWN = `float mown(vec2 p){return (smoothstep(-.12,.12,sin(p.x*.62832))*2.-1.)*(smoothstep(-.12,.12,sin(p.y*.62832))*2.-1.);}`;
 
 // Red, green and blue tint in the shadows and highlights for each bowler, then contrast and saturation.
 const GRADES = {
-  elf: [[0, 0.02, 0.012], [0.98, 1.05, 0.97], 1.07, 1.14], spinner: [[0.014, 0.008, -0.006], [1.06, 1.01, 0.9], 1.05, 0.98],
+  elf: [[0, 0.01, 0.008], [1, 1.03, 0.98], 1.08, 1.08], spinner: [[0.014, 0.008, -0.006], [1.06, 1.01, 0.9], 1.05, 0.98],
   reindeer: [[-0.006, 0.006, 0.03], [0.92, 1, 1.12], 1.13, 0.94], quick: [[-0.004, 0.004, 0.026], [1.02, 1, 1.05], 1.14, 1.16],
   santa: [[0.026, 0, 0.006], [1.09, 0.99, 0.93], 1.12, 1.14], fox: [[0.018, -0.004, 0.03], [1.05, 0.96, 1.07], 1.13, 1.12],
 };
@@ -56,16 +58,16 @@ class BeamPass extends Pass {
         float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 a=vec4(0,57,113,170)+dot(i,vec3(1,57,113));vec4 k=fract(sin(a)*43758.5),l=fract(sin(a+1.)*43758.5);vec4 m=mix(k,l,f.x);return mix(mix(m.x,m.y,f.y),mix(m.z,m.w,f.y),f.z);}
         void main(){
           vec4 v=unproject*vec4(vUv*2.-1.,texture2D(tDepth,vUv).r*2.-1.,1.);vec3 hit=(world*vec4(v.xyz/v.w,1.)).xyz;
-          vec3 ray=hit-eye;float far=min(length(ray),105.);ray=normalize(ray);
+          vec3 ray=hit-eye;float far=min(length(ray),125.);ray=normalize(ray);
           float s=far/float(STEPS),t=s*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))),sum=0.;
           for(int i=0;i<STEPS;i++,t+=s){vec3 p=eye+ray*t;float d=0.;
             for(int j=0;j<BEAMS;j++){vec3 q=p-from[j];float a=dot(q,way[j]);if(a<.4)continue;float r=length(q-way[j]*a)/(a*.05+1.1);d+=smoothstep(1.,.15,r)*24./(a+12.);}
             sum+=d*(.45+.9*n(p*.22+vec3(time*.35,-time*.1,time*.2)));}
-          gl_FragColor=vec4(colour*sum*s*.05*power,1.);}`,
+          gl_FragColor=vec4(colour*sum*s*.017*power,1.);}`,
       depthTest: false, depthWrite: false,
     }));
     this.join = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, tBeam: { value: this.target.texture } }, vertexShader,
-      fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse,tBeam;void main(){gl_FragColor=vec4(texture2D(tDiffuse,vUv).rgb+texture2D(tBeam,vUv).rgb,1.);}`, depthTest: false, depthWrite: false }));
+      fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse,tBeam;void main(){vec2 t=1.5/vec2(textureSize(tBeam,0));vec3 b=vec3(0.);for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)b+=texture2D(tBeam,vUv+vec2(i,j)*t).rgb*float((3-abs(i))*(3-abs(j)));gl_FragColor=vec4(texture2D(tDiffuse,vUv).rgb+b/81.,1.);}`, depthTest: false, depthWrite: false }));
   }
   setSize(w, h) { this.target.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
   render(renderer, write, read) {
@@ -107,7 +109,7 @@ export function createScene(canvas, christmas) {
     return material;
   }
   const FINISH = {
-    cloth: (c) => standard({ color: c, roughness: 1 }, "cloth", [3, 3], 1.1), fur: (c) => standard({ color: c, roughness: 1 }, "cloth", [5, 5], 1.6),
+    cloth: (c) => standard({ color: c, roughness: 1 }, "cloth", [8, 8], 0.55), fur: (c) => standard({ color: c, roughness: 1 }, "cloth", [5, 5], 1.6),
     leather: (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.35 }),
     skin: (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.58 }), hair: (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }),
     gloss: (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.16, clearcoat: 1 }), glass: (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.04, metalness: 0.5, clearcoat: 1 }),
@@ -151,22 +153,33 @@ export function createScene(canvas, christmas) {
 
   // ---- Ground ----
   const flat = (geometry, material, y = 0) => { const m = new THREE.Mesh(geometry, material); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; scene.add(m); return m; };
-  const grass = flat(new THREE.CircleGeometry(STAND + 4, 72), standard({ roughness: 1, flat: "#2c6b41", color: "#ffffff" }, "grass", [30, 30], 0.8)); grass.position.z = CENTRE;
-  flat(new THREE.PlaneGeometry(2.7, PITCH + 5), standard({ roughness: 1, flat: "#c4ad79", color: "#ffffff" }, "clay", [1, 8.5], 0.9), 0.012).position.z = -PITCH / 2 + 0.8;
+  const turf = standard({ roughness: 1, flat: "#2c6b41", color: "#ffffff" }, "grass", [70, 70], 0.22), winter = christmas ? 1 : 0;
+  turf.onBeforeCompile = (shader) => {
+    shader.vertexShader = `varying vec2 ground;\n${shader.vertexShader}`.replace("#include <project_vertex>", "#include <project_vertex>\nground=(modelMatrix*vec4(transformed,1.)).xz;");
+    shader.fragmentShader = `varying vec2 ground;${NOISE}${MOWN}\n${shader.fragmentShader}`.replace("#include <map_fragment>", `#include <map_fragment>
+      diffuseColor.rgb*=1.12+.3*mown(ground);
+      diffuseColor.rgb*=.94+.12*noise(ground*.23);
+      // The square: strips used for other matches, bleached and worn.
+      float strip=floor((ground.x+1.6)/3.2),square=smoothstep(11.6,11.,abs(ground.x))*smoothstep(-22.5,-21.8,ground.y)*smoothstep(3.2,2.5,ground.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.23,.06)*(.85+.3*hash(vec2(strip,3.)))*(.8+.4*noise(ground*3.)),square*(.3+.35*hash(vec2(strip,8.))));
+      float scuff=smoothstep(2.5,1.2,abs(ground.x)+noise(ground*2.6)*.9)*smoothstep(-24.,-21.,ground.y)*smoothstep(4.2,2.,ground.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.27,.15),scuff*.75);
+      float away=length(ground-vec2(0.,${CENTRE.toFixed(1)}));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.76,.84),${winter.toFixed(1)}*smoothstep(38.,56.,away+noise(ground*.3)*13.)*(.45+.4*noise(ground*1.7)));`);
+  };
+  const grass = flat(new THREE.CircleGeometry(STAND + 2, 96), turf); grass.position.z = CENTRE;
+  flat(new THREE.PlaneGeometry(2.7, PITCH + 4.4), standard({ roughness: 1, flat: "#c4ad79", color: "#ffffff" }, "clay", [1, 8.5], 0.7), 0.012).position.z = -PITCH / 2 + 0.5;
   const chalk = new THREE.MeshStandardMaterial({ color: "#f6f8fb", roughness: 0.9 });
-  for (const [w, d, x, z] of [[3.4, 0.06, 0, -0.5], [3.4, 0.06, 0, -PITCH + 1], [2.7, 0.05, 0, 1.15], [2.7, 0.05, 0, -PITCH - 0.4]]) flat(new THREE.PlaneGeometry(w, d), chalk, 0.02).position.set(x, 0.02, z);
+  for (const [w, d, x, z] of [[3.4, 0.06, 0, -0.5], [3.4, 0.06, 0, -PITCH + 1], [2.64, 0.05, 0, 1.15], [2.64, 0.05, 0, -PITCH + 0.35], [0.05, 2.4, -1.32, 1.2], [0.05, 2.4, 1.32, 1.2], [0.05, 2.4, -1.32, -PITCH - 0.4], [0.05, 2.4, 1.32, -PITCH - 0.4]]) flat(new THREE.PlaneGeometry(w, d), chalk, 0.02).position.set(x, 0.02, z);
   const around = (geometry, material, y) => { const m = new THREE.Mesh(geometry, material); m.position.set(0, y, CENTRE); scene.add(m); return m; };
-  around(new THREE.TorusGeometry(BOUNDARY, 0.22, 8, 160), chalk, 0.2).rotation.x = Math.PI / 2;
-  if (christmas) { const snow = around(new THREE.RingGeometry(BOUNDARY + 1.2, STAND + 1, 120, 1), new THREE.MeshStandardMaterial({ color: "#dfe9f6", roughness: 0.85 }), 0.05); snow.rotation.x = -Math.PI / 2; }
-
-  // Glowing boards round the rope.
-  const board = document.createElement("canvas"); board.width = 1024; board.height = 64;
-  const ink = board.getContext("2d");
-  ink.fillStyle = christmas ? "#5c0d18" : "#0c2c66"; ink.fillRect(0, 0, 1024, 64);
-  ink.fillStyle = "#ffe2a0"; ink.font = "700 40px 'Trebuchet MS', sans-serif"; ink.textBaseline = "middle"; ink.textAlign = "center";
-  ink.fillText(christmas ? "CRICKET ARCADE    ★    HAPPY CHRISTMAS    ★" : "CRICKET ARCADE    ★    HIT IT HERE    ★", 512, 34);
-  const words = new THREE.CanvasTexture(board); words.colorSpace = THREE.SRGBColorSpace; words.wrapS = THREE.RepeatWrapping; words.repeat.set(-18, 1); words.anisotropy = 8;
-  around(new THREE.CylinderGeometry(BOUNDARY + 2.4, BOUNDARY + 2.4, 1.25, 120, 1, true), new THREE.MeshBasicMaterial({ map: words, side: THREE.BackSide, color: new THREE.Color(1.5, 1.5, 1.5) }), 0.7);
+  // The boundary: a padded rope, glowing boards behind it, then the walkway.
+  around(new THREE.TorusGeometry(BOUNDARY, 0.24, 8, 200), new THREE.MeshStandardMaterial({ color: "#eef2f8", roughness: 0.6 }), 0.14).rotation.x = Math.PI / 2;
+  around(new THREE.RingGeometry(BOUNDARY + 1.4, STAND + 1, 140, 1), new THREE.MeshStandardMaterial({ color: christmas ? "#cfdcec" : "#3a4256", roughness: 0.8 }), 0.05).rotation.x = -Math.PI / 2;
+  const sign = (width, height, draw) => { const e = document.createElement("canvas"); e.width = width; e.height = height; const pen = e.getContext("2d"); draw(pen); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return { t, pen, e }; };
+  const panels = christmas ? [["#8f1022", "#fff3d6", "HAPPY CHRISTMAS"], ["#f1f5fb", "#8f1022", "CRICKET ARCADE"], ["#0d5a35", "#fff3d6", "FLOODLIT NIGHT"], ["#122a5c", "#ffd36b", "MIND THE ELF"]] : [["#0d3f96", "#ffffff", "CRICKET ARCADE"], ["#f1f5fb", "#0d3f96", "FLOODLIT NIGHT"], ["#d9541e", "#ffffff", "HIT IT HERE"], ["#122a5c", "#ffd36b", "MIND THE FOX"]];
+  const boards = sign(2048, 64, (pen) => panels.forEach(([back, front, text], i) => { pen.fillStyle = back; pen.fillRect(i * 512, 0, 508, 64); pen.fillStyle = front; pen.font = "800 42px 'Trebuchet MS', Arial, sans-serif"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillText(text, i * 512 + 254, 34, 470); }));
+  boards.t.repeat.set(-9, 1);
+  around(new THREE.CylinderGeometry(BOUNDARY + 2.2, BOUNDARY + 2.2, 1.15, 160, 1, true), new THREE.MeshBasicMaterial({ map: boards.t, side: THREE.BackSide, color: new THREE.Color(1.15, 1.15, 1.15) }), 0.62);
 
   // ---- 1. Instancing: one shape sent once, drawn thousands of times ----
   const copies = [];
@@ -184,74 +197,153 @@ export function createScene(canvas, christmas) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(shade, 3)); g.setIndex(index); return g;
   };
 
-  // The stand, and everyone in it.
-  const concrete = new THREE.MeshStandardMaterial({ color: "#24324f", roughness: 0.9 }), ROWS = 11, ARC = 1.45;
-  const steps = []; for (let i = 0; i < ROWS; i++) steps.push(new THREE.Vector2(STAND + i * 1.15, 1.7 + i * 0.62), new THREE.Vector2(STAND + (i + 1) * 1.15, 1.7 + i * 0.62));
-  concrete.side = THREE.DoubleSide;
-  around(new THREE.LatheGeometry([new THREE.Vector2(STAND, 0), ...steps, new THREE.Vector2(STAND + ROWS * 1.15, 13)], 120), concrete, 0);
-  around(new THREE.RingGeometry(STAND + 6, STAND + 16, 120, 1), new THREE.MeshStandardMaterial({ color: "#0e1830", roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide }), 11.4).rotation.x = Math.PI / 2;
-  const seats = [];
-  for (let row = 0; row < ROWS; row++) { const r = STAND + 0.55 + row * 1.15, n = Math.floor(ARC * 2 * r / 0.78); for (let i = 0; i < n; i++) if (steady(row * 997 + i) > 0.1) seats.push([r, (i / n * 2 - 1) * ARC, 1.7 + row * 0.62]); }
-  const person = join([new THREE.CapsuleGeometry(0.27, 0.42, 3, 7).translate(0, 0.45, 0), [1, 1, 1]], [new THREE.IcosahedronGeometry(0.2, 1).translate(0, 1.08, 0), [1.15, 0.86, 0.7]]);
-  const shirts = (christmas ? ["#c0182a", "#eef3fa", "#1f8a4c", "#e2a83a", "#7f97c4"] : ["#2464cc", "#eef3fa", "#e98434", "#e2a83a", "#7f97c4"]).map((c) => new THREE.Color(c));
+  // The stand. Behind the bowler there is one open tier and a dark screen, so the ball is easy to see.
+  // Either side of that gap it rises to two tiers under a roof.
+  const GAP = 0.13, ARC = light ? 0.75 : 1.4, LOWER = 13, UPPER = 9;
+  const low = (i) => [STAND + 1.2 + i * 0.95, 1.7 + i * 0.5], high = (i) => [STAND + 9 + i * 0.95, 9.4 + i * 0.68];
+  const seat = new THREE.MeshStandardMaterial({ color: christmas ? "#3b2230" : "#1d3a72", roughness: 0.75, side: THREE.DoubleSide }), stone = new THREE.MeshStandardMaterial({ color: "#66718a", roughness: 0.9, side: THREE.DoubleSide }), steel = new THREE.MeshStandardMaterial({ color: "#dfe6f0", roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide }), gloom = new THREE.MeshStandardMaterial({ color: "#10182b", roughness: 1, side: THREE.DoubleSide });
+  /** Sweeps an outline (distance out, height) round the ground, from angle `a` to `b`. Zero is straight behind the bowler. */
+  const sweep = (outline, a, b, material) => around(new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x, y)), Math.max(Math.round((b - a) * 44), 4), Math.PI - b, b - a), material, 0);
+  const treads = (row, n) => Array.from({ length: n }, (_, i) => { const [x, y] = row(i); return [[x - 0.475, y], [x + 0.475, y]]; }).flat();
+  const wings = [[-ARC, -GAP], [GAP, ARC]], topLow = low(LOWER - 1), topHigh = high(UPPER - 1), ROOF = 17.6;
+  sweep([[STAND, 0], [STAND, 2.1], [STAND + 0.25, 2.1], [STAND + 0.25, 1.7]], -ARC, ARC, stone);
+  sweep(treads(low, LOWER), -ARC, ARC, seat);
+  sweep([[topLow[0] + 0.5, topLow[1]], [topLow[0] + 0.5, topLow[1] + 1.1], [topLow[0] + 0.8, topLow[1] + 1.1], [topLow[0] + 0.8, 0]], -GAP, GAP, stone);
+  const ribbon = sign(1024, 32, (pen) => { pen.fillStyle = christmas ? "#4d0713" : "#071d4d"; pen.fillRect(0, 0, 1024, 32); for (let i = 0; i < 16; i++) { pen.fillStyle = christmas ? ["#ffcf5a", "#ff4b3e", "#55e39a", "#f4f7fb"][i % 4] : ["#ffcf5a", "#5aa2ff"][i % 2]; pen.beginPath(); pen.moveTo(i * 64 + 8, 6); pen.lineTo(i * 64 + 44, 6); pen.lineTo(i * 64 + 56, 16); pen.lineTo(i * 64 + 44, 26); pen.lineTo(i * 64 + 8, 26); pen.lineTo(i * 64 + 20, 16); pen.fill(); } });
+  ribbon.t.repeat.set(8, 1);
+  for (const [a, b] of wings) {
+    const [x0, y0] = high(0);
+    sweep([[topLow[0] + 0.6, topLow[1]], [topLow[0] + 0.6, y0 - 1.2]], a, b, gloom);                                              // the shade at the back of the lower tier
+    sweep([[topLow[0] + 0.6, y0 - 1.25], [x0 - 0.9, y0 - 1.25], [x0 - 0.9, y0 + 0.7], [x0 - 0.65, y0 + 0.7], [x0 - 0.65, y0]], a, b, stone); // the balcony
+    sweep([[x0 - 0.94, y0 - 0.75], [x0 - 0.94, y0 + 0.35]], a, b, new THREE.MeshBasicMaterial({ map: ribbon.t, side: THREE.DoubleSide, color: new THREE.Color(1.3, 1.3, 1.3) }));
+    sweep(treads(high, UPPER), a, b, seat);
+    sweep([[topHigh[0] + 0.5, topHigh[1]], [topHigh[0] + 0.5, ROOF - 0.9]], a, b, gloom);
+    sweep([[topHigh[0] + 3, ROOF - 0.9], [x0 - 3.4, ROOF - 0.15], [x0 - 3.4, ROOF + 0.35], [topHigh[0] + 3, ROOF - 0.2]], a, b, steel);  // the roof
+    sweep([[x0 - 2.2, ROOF - 0.32], [x0 - 1.8, ROOF - 0.36]], a, b, new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffeccb").multiplyScalar(2.4), side: THREE.DoubleSide }));
+    for (const end of [a, b]) { // end walls, cut to the shape of the stand
+      const wall = new THREE.Shape([[STAND + 0.2, 0], [STAND + 0.2, 2.1], ...treads(low, LOWER).filter(([x]) => x < x0 - 1), [x0 - 0.9, y0 - 1.2], [x0 - 0.9, y0 + 0.7], ...treads(high, UPPER), [topHigh[0] + 0.5, ROOF - 0.5], [topHigh[0] + 1.4, ROOF - 0.5], [topHigh[0] + 1.4, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
+      around(new THREE.ShapeGeometry(wall), stone, 0).rotation.y = Math.PI / 2 - end;
+    }
+  }
+  const place = (d, a, out, y) => { d.position.set(Math.sin(a) * out, y, CENTRE - Math.cos(a) * out); d.rotation.y = -a; };
+  { // roof beams and the posts behind them
+    const spans = wings.flatMap(([a, b]) => { const n = Math.round((b - a) / 0.105); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); }), from = STAND + 5.8, to = topHigh[0] + 2.4;
+    many(new THREE.BoxGeometry(0.22, 0.42, to - from), steel, spans.length, (d, i) => { place(d, spans[i], (from + to) / 2, ROOF - 0.78); d.rotation.order = "YXZ"; d.rotation.x = 0.045; }).userData.fixed = true;
+    many(new THREE.CylinderGeometry(0.16, 0.2, ROOF - topHigh[1], 8), steel, spans.length, (d, i) => place(d, spans[i], topHigh[0] - 0.1, (ROOF + topHigh[1]) / 2 - 0.4)).userData.fixed = true;
+  }
+  const screenAt = 0.4, screenWide = 0.105;
+  const aisle = (a) => Math.abs(((a / 0.142) % 1 + 1) % 1 - 0.5) > 0.462;
+  const seats = [], doors = [];
+  for (const [row, n, upper] of [[low, LOWER, false], [high, UPPER, true]]) for (let i = 0; i < n; i++) {
+    const [x, y] = row(i), count = Math.floor(ARC * 2 * x / 0.6);
+    for (let k = 0; k < count; k++) {
+      const a = (k / count * 2 - 1) * ARC, id = seats.length + k * 3 + i * 811 + (upper ? 90000 : 0);
+      if (upper && (Math.abs(a) < GAP + 0.012 || Math.abs(a - screenAt) < screenWide + 0.01) || aisle(a) || !upper && i < 9 && Math.abs(a) < 0.1) continue;
+      if (steady(id) > 0.07) seats.push([x, a + (steady(id + 5) - 0.5) * 0.002, y]);
+    }
+  }
+  for (let a = Math.ceil(-ARC / 0.142) * 0.142 + 0.071; a < ARC; a += 0.142) for (const [row, n, upper] of [[low, LOWER, false], [high, UPPER, true]]) if (!upper && Math.abs(a) > 0.11 || upper && Math.abs(a) > GAP + 0.02) for (let i = 0; i < n; i++) doors.push([row(i)[0], a, row(i)[1]]);
+  many(new THREE.BoxGeometry(0.95, 0.5, 0.96), new THREE.MeshStandardMaterial({ color: "#9aa5ba", roughness: 0.9 }), doors.length, (d, i) => place(d, doors[i][1], doors[i][0], doors[i][2] - 0.22)).userData.fixed = true; // stairs
+
+  // One person: shirt, arms, face and hair. The number on each corner says which, so everyone gets their own colours.
+  const KIND = { shirt: [1, 0, 0], arm: [0, 1, 0], skin: [0, 0, 1], hair: [0, 0, 0.5] };
+  const fan = join([new THREE.CylinderGeometry(0.235, 0.17, 0.56, 7).translate(0, 0.62, 0), KIND.shirt], [new THREE.BoxGeometry(0.36, 0.18, 0.42).translate(0, 0.32, 0.12), KIND.hair],
+    ...[-1, 1].map((i) => [new THREE.BoxGeometry(0.1, 0.46, 0.11).translate(i * 0.27, 0.62, 0.04), KIND.arm]), [new THREE.SphereGeometry(0.145, 8, 6).translate(0, 1.07, 0.01), KIND.skin], [new THREE.SphereGeometry(0.16, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.5).translate(0, 1.09, -0.025), KIND.hair]);
+  /** Reads those numbers: shirts take the copy's colour, and skin and hair come from its place in the row. */
+  const people = (options, move) => { const m = moving(new THREE.MeshStandardMaterial({ vertexColors: true, ...options }), move), before = m.onBeforeCompile;
+    m.onBeforeCompile = (shader) => { before(shader); shader.vertexShader = shader.vertexShader.replace("#include <color_vertex>", `
+      float who=fract(sin(instanceMatrix[3].x*12.9898+instanceMatrix[3].z*78.233)*43758.5),other=fract(who*57.31);
+      vec3 skin=other<.4?vec3(.36,.18,.09):other<.75?vec3(.52,.29,.16):vec3(.74,.47,.32),hair=who<.7?vec3(.012,.01,.012):who<.86?vec3(.09,.045,.02):instanceColor*.9;
+      vColor=vec4(color.b>.75?skin:color.b>.25?hair:color.g>.5&&position.y<.5&&who>.45?skin:instanceColor,1.);`); }; return m; };
+  const shirts = (christmas ? ["#c0182a", "#d02035", "#eef3fa", "#14703c", "#e2a83a", "#33507f", "#6d1f4a"] : ["#1f5fd0", "#2a6fe0", "#eef3fa", "#e8751f", "#e2a83a", "#1c2f5c", "#2f8f5b"]).map((c) => new THREE.Color(c));
   stats.people = seats.length;
-  many(person, moving(new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true }), `float seat=instanceMatrix[3].x*3.1+instanceMatrix[3].y*7.;transformed.y+=(abs(sin(time*9.+seat))*.75*party+max(sin(time*1.6+instanceMatrix[3].x*.12),0.)*.07)*sway;`), seats.length, (d, i) => {
-    const [r, a, y] = seats[i]; d.position.set(Math.sin(a) * r, y, CENTRE - Math.cos(a) * r); d.rotation.y = -a; d.scale.setScalar(0.92 + steady(i) * 0.25);
-  }, (i) => tint.copy(shirts[Math.floor(steady(i + 9) * shirts.length)]).multiplyScalar(0.75 + steady(i + 77) * 0.4));
+  const crowd = many(fan, people({ roughness: 0.85 }), seats.length, (d, i) => { place(d, seats[i][1], seats[i][0], seats[i][2]); d.scale.setScalar(0.95 + steady(i) * 0.2); d.rotation.y += (steady(i + 4) - 0.5) * 0.5; }, (i) => tint.copy(shirts[Math.floor(steady(i + 9) * shirts.length)]).multiplyScalar(0.7 + steady(i + 77) * 0.45));
+  // Arms go up for a boundary, and a slow wave runs round the ground the rest of the time.
+  crowd.material = people({ roughness: 0.85 }, `float seat=fract(instanceMatrix[3].x*3.17+instanceMatrix[3].y*7.3);float wave=pow(max(sin(time*.7-atan(instanceMatrix[3].x,-instanceMatrix[3].z)*2.2),0.),18.);
+    float up=clamp(max(party*1.6-seat*.5,wave)+step(.965,seat),0.,1.)*max(sway,step(.965,seat));if(color.g>.5)transformed.y=mix(transformed.y,1.62-transformed.y+.12,up);
+    transformed.y+=(abs(sin(time*(7.+seat*3.)+seat*6.))*.32*party+wave*.22)*sway;`);
+
+  // The dark screen behind the bowler, and a big screen with the score.
+  const slab = (w, h, a, out, y, material) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material); place(m, a, out, y); scene.add(m); return m; };
+  const frame = (w, h, a, out, y, material) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), material); place(m, a, out, y); scene.add(m); };
+  frame(11.6, 5.6, 0, STAND + 0.9, 3.1, stone); slab(11, 5, 0, STAND + 0.6, 3.1, new THREE.MeshStandardMaterial({ color: "#0c1322", roughness: 1 }));
+  const tv = sign(512, 256, () => {}), tvOut = STAND + 9.2;
+  frame(15.2, 7.9, screenAt, tvOut + 0.35, 13.5, gloom); slab(14.6, 7.3, screenAt, tvOut, 13.5, new THREE.MeshBasicMaterial({ map: tv.t, color: new THREE.Color(1.25, 1.25, 1.25) }));
+  let shown = "";
+  function showBoard(board = { score: "0/0", need: "", name: "" }) {
+    const text = `${board.score}|${board.need}|${board.name}`; if (text === shown) return; shown = text;
+    const { pen } = tv, sky2 = pen.createLinearGradient(0, 0, 0, 256); sky2.addColorStop(0, christmas ? "#6e0f1f" : "#0d3f96"); sky2.addColorStop(1, "#070d1c"); pen.fillStyle = sky2; pen.fillRect(0, 0, 512, 256);
+    pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillStyle = "#ffffff"; pen.font = "800 118px 'Trebuchet MS', Arial, sans-serif"; pen.fillText(board.score, 256, 88, 480);
+    pen.fillStyle = "#ffd36b"; pen.font = "700 46px 'Trebuchet MS', Arial, sans-serif"; pen.fillText(board.need, 256, 172, 480); pen.fillStyle = "#c9d6ee"; pen.font = "600 34px 'Trebuchet MS', Arial, sans-serif"; pen.fillText(board.name && `Bowling: ${board.name}`, 256, 224, 480);
+    tv.t.needsUpdate = true;
+  }
+
+  // Fielders, and an umpire in a white coat. Everyone faces the batter.
+  const player = join([new THREE.CapsuleGeometry(0.23, 0.42, 4, 10).translate(0, 1.16, 0), KIND.shirt], ...[-1, 1].flatMap((i) => [[new THREE.CapsuleGeometry(0.1, 0.62, 4, 8).translate(i * 0.13, 0.42, 0), KIND.shirt], [new THREE.CapsuleGeometry(0.07, 0.46, 4, 8).rotateX(-0.75).rotateZ(i * 0.2).translate(i * 0.3, 1.14, 0.2), KIND.shirt], [new THREE.SphereGeometry(0.085, 8, 6).translate(i * 0.35, 0.95, 0.42), KIND.skin], [new THREE.SphereGeometry(0.12, 8, 6).scale(1, 0.6, 1.6).translate(i * 0.13, 0.07, 0.05), KIND.hair]]),
+    [new THREE.SphereGeometry(0.165, 12, 10).translate(0, 1.72, 0.02), KIND.skin], [new THREE.SphereGeometry(0.185, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).translate(0, 1.75, 0), KIND.shirt], [new THREE.BoxGeometry(0.24, 0.025, 0.2).translate(0, 1.76, 0.22), KIND.shirt]);
+  const spots = [[-15, -27], [14, -30], [-24, -12], [25, -10], [-9, -47], [17, -50], [-34, -38], [36, -34], [3.5, -PITCH - 1.8]];
+  const field = many(player, people({ roughness: 0.8 }, `transformed.y+=sin(time*1.7+instanceMatrix[3].x)*.012*sway*position.y;`), spots.length, (d, i) => { d.position.set(spots[i][0], 0, spots[i][1]); d.rotation.y = Math.atan2(-spots[i][0], 0 - spots[i][1]); }, (i) => tint.set(i === spots.length - 1 ? "#eef2f8" : christmas ? "#a51326" : "#1b4fae"));
+  field.castShadow = true; field.userData.fixed = true;
+  many(new THREE.CircleGeometry(0.12, 12).rotateX(-Math.PI / 2), chalk, 60, (d, i) => { const a = i / 60 * Math.PI * 2; d.position.set(Math.sin(a) * 23, 0.025, -10 + Math.cos(a) * 26); }).userData.fixed = true; // the fielding circle
 
   // Strings of bulbs, and phones held up in the crowd. Brighter than white, which is what makes them bloom.
-  const bulbs = 230, phones = 170;
-  many(new THREE.IcosahedronGeometry(1, 1), moving(new THREE.MeshBasicMaterial(), `transformed*=.55+.45*mix(1.,step(-.35,sin(time*2.6+instanceMatrix[3].x*3.7)),sway);`), bulbs + phones, (d, i) => {
-    if (i < bulbs) { const a = (i / bulbs * 2 - 1) * 1.1, r = STAND + 5.7; d.position.set(Math.sin(a) * r, 11 - Math.abs(Math.sin(i * 0.4)) * 0.6, CENTRE - Math.cos(a) * r); d.scale.setScalar(0.24); }
-    else { const [r, a, y] = seats[Math.floor(steady(i) * seats.length)]; d.position.set(Math.sin(a) * (r - 0.4), y + 1.25, CENTRE - Math.cos(a) * (r - 0.4)); d.scale.setScalar(0.09); }
-  }, (i) => i < bulbs ? tint.set(christmas ? BULBS[i % 4] : BULBS[0]).multiplyScalar(4.2) : tint.set("#dce9ff").multiplyScalar(5));
+  const bulbs = christmas ? 260 : 150, phones = 220, rim2 = STAND + 5.5;
+  const lamps = many(new THREE.IcosahedronGeometry(1, 1), moving(new THREE.MeshBasicMaterial(), christmas ? `transformed*=.55+.45*mix(1.,step(-.35,sin(time*2.6+instanceMatrix[3].x*3.7)),sway);` : ``), bulbs + phones, (d, i) => {
+    if (i < bulbs) { const side = i % 2 ? 1 : -1, t = Math.floor(i / 2) / (bulbs / 2); place(d, side * (GAP + 0.006 + t * (ARC - GAP)), rim2, ROOF - 0.35 - Math.abs(Math.sin(i * 0.31)) * (christmas ? 0.5 : 0)); d.scale.setScalar(christmas ? 0.19 : 0.13); }
+    else { const [x, a, y] = seats[Math.floor(steady(i) * seats.length)]; place(d, a, x - 0.35, y + 1.2); d.scale.setScalar(0.065); }
+  }, (i) => i < bulbs ? tint.set(christmas ? BULBS[(i >> 1) % 4] : "#ffe3ad").multiplyScalar(christmas ? 4 : 3) : tint.set("#dce9ff").multiplyScalar(4));
 
   // Grass that is really there, near the pitch.
   const blade = new THREE.BufferGeometry();
-  { const p = [], n = []; for (let i = 0; i < 4; i++) { const a = i * 1.7, x = Math.cos(a), z = Math.sin(a), ox = Math.sin(i * 5) * 0.045, oz = Math.cos(i * 3) * 0.045; p.push(ox - x * 0.006, 0, oz - z * 0.006, ox + x * 0.006, 0, oz + z * 0.006, ox + z * 0.03, 0.06 + i * 0.01, oz + x * 0.035); n.push(0, 1, 0, 0, 1, 0, 0, 1, 0); } blade.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); blade.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); }
-  const blades = light ? 18000 : 60000;
-  many(blade, moving(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), `transformed.x+=sin(time*1.7+instanceMatrix[3].x*.8+instanceMatrix[3].z*.5)*position.y*.35*sway;`), blades, (d, i) => {
-    let x, z, tries = 0;
-    do { const k = i * 7 + tries++ * 3.1; z = 5 - 34 * steady(k) ** 1.5; x = (steady(k + 1.3) * 2 - 1) * (4 + (5 - z) * 0.42); } while ((Math.abs(x) < 1.4 || wet(x, z) > 0.35) && tries < 12);
-    if (tries >= 12) d.scale.setScalar(0.001); else d.scale.setScalar(0.65 + steady(i + 3) * 0.7);
-    d.position.set(x, 0, z); d.rotation.y = steady(i + 8) * 6.3;
-  }, (i) => tint.set(christmas ? "#2f7347" : "#3c8a40").lerp(new THREE.Color(christmas ? "#a9c9c4" : "#8bab45"), steady(i + 21) ** 3 * 0.7)).receiveShadow = true;
+  { const p = [], n = []; for (let i = 0; i < 4; i++) { const a = i * 1.7, x = Math.cos(a), z = Math.sin(a), ox = Math.sin(i * 5) * 0.045, oz = Math.cos(i * 3) * 0.045; p.push(ox - x * 0.006, 0, oz - z * 0.006, ox + x * 0.006, 0, oz + z * 0.006, ox + z * 0.012, 0.026 + i * 0.004, oz + x * 0.012); n.push(0, 1, 0, 0, 1, 0, 0, 1, 0); } blade.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); blade.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); }
+  const blades = light ? 16000 : 60000, straw = new THREE.Color(christmas ? "#8fb0a4" : "#8bab45"), lawnAt = new THREE.Vector2();
+  const spotOf = (i) => { const near = steady(i * 7) ** 1.7, z = 6 - 24 * near; return [(steady(i * 7 + 1.3) * 2 - 1) * (4 + (6 - z) * 0.75), z]; };
+  // Lit as if it faced the sky, like the turf below it. Otherwise half the blades would be black.
+  const upright = (m) => { const before = m.onBeforeCompile; m.onBeforeCompile = (shader) => { before(shader); shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", "normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);"); }; return m; };
+  const lawnBlades = many(blade, upright(moving(new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide }), `transformed.x+=sin(time*1.7+instanceMatrix[3].x*.8+instanceMatrix[3].z*.5)*position.y*.25*sway;`)), blades, (d, i) => {
+    const near = steady(i * 7) ** 1.7, z = 6 - 24 * near, x = (steady(i * 7 + 1.3) * 2 - 1) * (4 + (6 - z) * 0.75);
+    d.position.set(Math.abs(x) < 1.55 ? Math.sign(x || 1) * (1.55 + steady(i) * 3) : x, 0, z); d.rotation.y = steady(i + 8) * 6.3;
+    d.scale.setScalar((0.6 + steady(i + 3) * 0.8) * (1 - near ** 4)); // shorter and shorter with distance, so there is no edge
+  }, (i) => { lawnAt.fromArray(spotOf(i)); return tint.set("#2f7a34").lerp(straw, steady(i + 21) ** 3 * 0.45).multiplyScalar(1.05 + 0.28 * mown(lawnAt.x, lawnAt.y)); });
+  lawnBlades.receiveShadow = true;
 
+  let snowfall;
   if (christmas) {
-    const spots = Array.from({ length: 26 }, (_, i) => [(i - 12.5) * 0.105, BOUNDARY + 5 + steady(i + 4) * 2, 0.8 + steady(i) * 0.45]).filter(([a]) => Math.abs(a) > 0.12);
+    const firs = [0.155, 0.27, 0.43, 0.6, 0.8, 1.02].flatMap((a, i) => [[-a, BOUNDARY + 5, 0.62 + steady(i) * 0.14], [a, BOUNDARY + 5, 0.62 + steady(i + 9) * 0.14]]);
     const pine = join(...[0, 1, 2, 3].map((k) => [new THREE.ConeGeometry(2.1 - k * 0.45, 2.5, 9).translate(0, 1.9 + k * 1.25, 0), [0.1, 0.42 - k * 0.02, 0.22]]), ...[0, 1, 2, 3].map((k) => [new THREE.ConeGeometry(1.35 - k * 0.3, 1.5, 9).translate(0, 2.45 + k * 1.25, 0), [0.88, 0.94, 1]]), [new THREE.CylinderGeometry(0.3, 0.36, 1.2, 7).translate(0, 0.4, 0), [0.3, 0.18, 0.1]]);
     const stand = (d, [a, r, s]) => { d.position.set(Math.sin(a) * r, 0, CENTRE - Math.cos(a) * r); d.scale.setScalar(s); };
-    many(pine, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), spots.length, (d, i) => stand(d, spots[i]));
+    many(pine, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), firs.length, (d, i) => stand(d, firs[i]));
     const each = 16;
-    many(new THREE.IcosahedronGeometry(0.15, 1), moving(new THREE.MeshBasicMaterial(), `transformed*=.6+.4*mix(1.,step(-.2,sin(time*3.+instanceMatrix[3].y*9.+instanceMatrix[3].x)),sway);`), spots.length * each, (d, i) => {
-      const [a, r, s] = spots[Math.floor(i / each)], k = i % each, up = k / each, w = 2 * (1 - up) * s, t = k * 2.4;
+    many(new THREE.IcosahedronGeometry(0.15, 1), moving(new THREE.MeshBasicMaterial(), `transformed*=.6+.4*mix(1.,step(-.2,sin(time*3.+instanceMatrix[3].y*9.+instanceMatrix[3].x)),sway);`), firs.length * each, (d, i) => {
+      const [a, r, s] = firs[Math.floor(i / each)], k = i % each, up = k / each, w = 2 * (1 - up) * s, t = k * 2.4;
       d.position.set(Math.sin(a) * r + Math.sin(t) * w, (1.3 + up * 5.4) * s, CENTRE - Math.cos(a) * r + Math.abs(Math.cos(t)) * w); if (k === each - 1) d.scale.setScalar(2.1);
     }, (i) => tint.set(BULBS[i % each === each - 1 ? 0 : i % 4]).multiplyScalar(5));
-    many(new THREE.IcosahedronGeometry(1, 0), moving(new THREE.MeshBasicMaterial({ color: "#eef4ff", transparent: true, opacity: 0.85 }), ``), light ? 700 : 1700, (d, i) => { d.position.set((steady(i) * 2 - 1) * 26, steady(i + 40) * 16, 7 - steady(i + 90) * 46); d.scale.setScalar(0.013 + steady(i + 7) * 0.026); });
-    const flakes = copies.at(-1).material; flakes.onBeforeCompile = (s) => { s.uniforms.time = clock; s.uniforms.sway = sway; s.vertexShader = `uniform float time,sway;\n${s.vertexShader}`.replace("#include <project_vertex>", `vec4 w=instanceMatrix*vec4(transformed,1.);float q=instanceMatrix[3].x*9.;float drop=mod(instanceMatrix[3].y-time*(.9+fract(q)*.9)*sway,16.);w.y+=drop-instanceMatrix[3].y;w.x+=sin(time*.8*sway+q)*.5;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;`); };
+    many(new THREE.IcosahedronGeometry(1, 0), moving(new THREE.MeshBasicMaterial({ color: "#eef4ff", transparent: true, opacity: 0.85 }), ``), light ? 700 : 1700, (d, i) => { d.position.set((steady(i) * 2 - 1) * 26, steady(i + 40) * 16, 7 - steady(i + 90) * 46 - 5); d.scale.setScalar(0.012 + steady(i + 7) * 0.018); });
+    snowfall = copies.at(-1); const flakes = snowfall.material; flakes.onBeforeCompile = (s) => { s.uniforms.time = clock; s.uniforms.sway = sway; s.vertexShader = `uniform float time,sway;\n${s.vertexShader}`.replace("#include <project_vertex>", `vec4 w=instanceMatrix*vec4(transformed,1.);float q=instanceMatrix[3].x*9.;float drop=mod(instanceMatrix[3].y-time*(.9+fract(q)*.9)*sway,16.);w.y+=drop-instanceMatrix[3].y;w.x+=sin(time*.8*sway+q)*.5;vec4 mvPosition=viewMatrix*w;gl_Position=mvPosition.z>-3.5?vec4(9.,9.,9.,1.):projectionMatrix*mvPosition;`); };
   }
   stats.copies = copies.reduce((n, m) => n + m.count, 0);
 
   // ---- Floodlight towers, and 4. the beams they throw ----
-  const towers = [-1, 1].map((side) => { const g = new THREE.Group(); figures.add(g, figures.box, "#3b4a68", [0, 7.4, 0], [0.55, 14.8, 0.55], undefined, "metal"); figures.add(g, figures.box, "#222e47", [0, 15.6, 0], [6.2, 3.6, 0.5], undefined, "metal"); for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(figures.ball, lampGlow()); m.position.set((i % 4 - 1.5) * 1.4, 15.6 + (Math.floor(i / 4) - 1) * 1.05, 0.35); m.scale.set(0.46, 0.46, 0.2); g.add(m); } scene.add(g); return g; });
+  const towers = [-1, 1].map((side) => { const g = new THREE.Group(); figures.add(g, figures.box, "#3b4a68", [0, 11, 0], [0.7, 22, 0.7], undefined, "metal"); figures.add(g, figures.box, "#222e47", [0, 23.4, 0], [8.4, 4.6, 0.6], undefined, "metal"); for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(figures.ball, lampGlow()); m.position.set((i % 6 - 2.5) * 1.3, 23.4 + (Math.floor(i / 6) - 1) * 1.35, 0.35); m.scale.set(0.5, 0.5, 0.2); g.add(m); } scene.add(g); return g; });
   function lampGlow() { return lampGlow.m ??= new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff3d6").multiplyScalar(7), fog: false }); }
-  const beams = [-1, 1].flatMap((side) => [[side * -13, 0, -36], [side * -6, 46, -88]].map(([x, y, z]) => ({ from: new THREE.Vector3(side * 20, 15.6, -66), to: new THREE.Vector3(x, y, z) })));
+  const beams = [-1, 1].flatMap((side) => [[side * -9, 0, -34], [side * 30, 0, -40]].map(([x, y, z]) => ({ from: new THREE.Vector3(side * 20, 23.4, -88), to: new THREE.Vector3(x, y, z) })));
 
-  // ---- 5. Planar reflections: the scene drawn again, upside down, and shown on the ice ----
-  const mirror = new Reflector(new THREE.PlaneGeometry(90, 70), { textureWidth: 512, textureHeight: 512, multisample: 0, clipBias: 0.002, shader: {
-    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 }, winter: { value: christmas ? 1 : 0 } },
+  // ---- 5. Planar reflections: the scene drawn again, upside down, as a faint sheen on the far grass, the way floodlit turf looks from low down ----
+  const mirror = new Reflector(new THREE.PlaneGeometry(150, 120), { textureWidth: 512, textureHeight: 512, multisample: 0, clipBias: 0.002, shader: {
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 }, winter: { value: winter } },
     vertexShader: `uniform mat4 textureMatrix;varying vec4 at;varying vec3 p;void main(){at=textureMatrix*vec4(position,1.);p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D tDiffuse;uniform float time,winter;varying vec4 at;varying vec3 p;${WET}
-      float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-      void main(){float m=wet(p.xz+vec2(n(p.xz*1.7),n(p.zx*1.7+9.))*.7)*smoothstep(1.35,1.75,abs(p.x));if(m<.01)discard;
-        vec2 rip=winter>.5?vec2(n(p.xz*5.)-.5,n(p.xz*5.+7.)-.5)*.018:vec2(sin(p.x*9.+time*1.6),sin(p.z*7.-time*1.3))*.0045;
-        vec3 r=min(texture2DProj(tDiffuse,at+vec4(rip*at.w,0.,0.)).rgb,vec3(2.6));float f=pow(1.-max(normalize(cameraPosition-p).y,0.),3.);
-        float scratch=winter*smoothstep(.72,.95,n(p.xz*vec2(3.,14.)))*.1;vec3 base=mix(vec3(.012,.03,.028),vec3(.16,.26,.34),winter);
-        gl_FragColor=vec4(mix(base,r,.38+.6*f)+scratch,m*mix(.86,.9,winter));}`,
+    fragmentShader: `uniform sampler2D tDiffuse;uniform float time,winter;varying vec4 at;varying vec3 p;${NOISE}${MOWN}
+      void main(){float away=length(p.xz-vec2(0.,${CENTRE.toFixed(1)}));if(away>${(BOUNDARY - 0.2).toFixed(1)})discard;
+        vec2 uv=at.xy/at.w;float grain=noise(p.xz*vec2(16.,5.));vec3 r=vec3(0.);float all=0.;
+        // Grass smears a reflection up and down, so take a tall, thin set of samples.
+        for(int i=0;i<9;i++){float k=(float(i)-4.+hash(gl_FragCoord.xy+float(i))-.5)/4.;float w=1.-abs(k)*.75;r+=min(texture2D(tDiffuse,uv+vec2((grain-.5)*.012,k*.09)).rgb,vec3(1.8))*w;all+=w;}
+        float slope=normalize(cameraPosition-p).y,f=pow(1.-slope,5.);
+        float strength=.1*f*smoothstep(12.,34.,distance(cameraPosition,p))*(1.+.4*mown(p.xz))*smoothstep(1.35,2.4,abs(p.x));
+        gl_FragColor=vec4(r/all,clamp(strength,0.,.6));}`,
   } });
   mirror.material.transparent = true; mirror.material.depthWrite = false;
-  mirror.rotation.x = -Math.PI / 2; mirror.position.set(0, 0.03, -28); scene.add(mirror);
-  const reflect = mirror.onBeforeRender, hidden = copies.slice(2, 3).concat(christmas ? copies.at(-1) : []);
+  mirror.rotation.x = -Math.PI / 2; mirror.position.set(0, 0.035, -20); scene.add(mirror);
+  mirror.renderOrder = 1; const reflect = mirror.onBeforeRender, hidden = [lawnBlades, snowfall].filter(Boolean);
   mirror.onBeforeRender = function (...args) { // blades and flakes are too fine to see in a reflection, so save the work
     const shown = hidden.map((m) => m.visible); hidden.forEach((m) => { m.visible = false; });
     reflect.apply(this, args); hidden.forEach((m, i) => { m.visible = shown[i]; });
@@ -281,7 +373,7 @@ export function createScene(canvas, christmas) {
   for (const pass of [new RenderPass(scene, camera), beamPass, bloomPass, new OutputPass(), gradePass]) composer.addPass(pass);
 
   function apply() {
-    copies.forEach((m) => { m.visible = effects.instancing; });
+    copies.forEach((m) => { m.visible = effects.instancing || !!m.userData.fixed; });
     for (const { material, maps, plain, colour } of textured) { for (const k in maps) material[k] = effects.pbr ? maps[k] : null; material.color.set(effects.pbr ? colour : plain); material.needsUpdate = true; }
     scene.environment = effects.pbr ? surroundings.texture : null;
     scene.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
@@ -296,8 +388,10 @@ export function createScene(canvas, christmas) {
     camera.aspect = innerWidth / innerHeight;
     camera.setViewOffset(half * 2, 600, 0, 110, half * 2, 600); // puts the horizon where the flat game has it
     camera.updateProjectionMatrix();
-    const x = Math.min(half - 30, 330) / FOCAL * 76;
-    towers.forEach((t, i) => t.position.set((i ? 1 : -1) * x, 0, -66));
+    const x = Math.min(half - 30, 330) / FOCAL * 98;
+    towers.forEach((t, i) => t.position.set((i ? 1 : -1) * x, 0, -88.5));
+    const room = Math.min(half / 400, 1) ** 1.5; // on a narrow screen the lamps are close to the pitch, so turn the glare down
+    beamPass.walk.material.uniforms.power.value = room; bloomPass.strength = 0.08 + 0.12 * room;
     beams.forEach((b, i) => { b.from.x = i < 2 ? -x : x; });
     beamPass.walk.material.uniforms.way.value.forEach((w, i) => w.copy(beams[i].to).sub(beams[i].from).normalize());
   }
@@ -326,6 +420,7 @@ export function createScene(canvas, christmas) {
       slow = stats.fps < 38 ? slow + 1 : 0;
       if (slow > 2 && stats.scale > 0.5) { slow = 0; stats.scale = Math.max(stats.scale * 0.8, 0.5); resize(); }
     }
+    showBoard(state.board); if (!still) { boards.t.offset.x = (now / 1000 * 0.004) % 1; ribbon.t.offset.x = (now / 1000 * 0.12) % 1; }
     clock.value = now / 1000 % 1000; party.value = state.party; mirror.material.uniforms.time.value = beamPass.walk.material.uniforms.time.value = still ? 0 : clock.value;
 
     // The camera flies down the pitch to meet each new bowler, and is back before the ball is bowled.
@@ -384,7 +479,7 @@ export function createScene(canvas, christmas) {
   function dispose() {
     scene.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) o.material.dispose(); });
     for (const { maps } of textured) Object.values(maps).forEach((t) => t.dispose());
-    words.dispose(); surroundings.dispose(); mirror.dispose(); target.dispose(); composer.dispose(); beamPass.dispose(); bloomPass.dispose();
+    for (const { t } of [boards, ribbon, tv]) t.dispose(); surroundings.dispose(); mirror.dispose(); target.dispose(); composer.dispose(); beamPass.dispose(); bloomPass.dispose();
   }
   resize(); apply();
   return { draw, resize, ballAt, flight, sparksAt, apply, dispose };

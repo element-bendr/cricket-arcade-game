@@ -114,8 +114,14 @@ export function makeFigures(paint) {
       add(leg, box, "#f6f8fb", [0, -28, -8], [15, 42, 5]);
       add(leg, ball, "#f4f7fb", [0, -54, -3], [8, 6, 12], undefined, "leather");
     }
-    add(body, ball, shirt, [0, 88, 0], [22, 31, 17]);
-    if (christmas) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; add(body, box, "#f4f7fb", [Math.sin(a) * 21.8, 88 + (i % 2) * 5, Math.cos(a) * 16.8], [4, 4, 1], [0, a, 0]); }
+    add(body, ball, "#eef2f8", [0, 64, 0], [19, 14, 14]);
+    add(body, new THREE.CylinderGeometry(22, 17.5, 40, 24), shirt, [0, 84, 0], [1, 1, 0.74]);
+    add(body, ball, shirt, [0, 103, 0], [23.5, 12, 16.4]);
+    add(body, tube, "#8d5a3b", [1, 114, 0], [6, 10, 6], undefined, "skin");
+    const back = document.createElement("canvas"); back.width = back.height = 128;
+    const pen = back.getContext("2d"); pen.fillStyle = "#ffffff"; pen.font = "800 104px 'Trebuchet MS', Arial, sans-serif"; pen.textAlign = "center"; pen.textBaseline = "middle"; pen.fillText("11", 64, 70);
+    const number = new THREE.Mesh(new THREE.CylinderGeometry(22.6, 19, 27, 16, 1, true, -0.62, 1.24), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(back), transparent: true, roughness: 0.8 })); number.material.map.colorSpace = THREE.SRGBColorSpace; number.position.set(0, 88, 0); number.scale.z = 0.76; body.add(number);
+    if (christmas) for (const y of [70, 72.6]) add(body, new THREE.TorusGeometry(18.6, 1, 6, 28), "#f4f7fb", [0, y, 0], [1, 0.76, 1], [Math.PI / 2, 0, 0]);
     const head = pivot(body, 2, 128);
     add(head, ball, "#8d5a3b", [0, 0, 0], [14, 14.5, 14], undefined, "skin");
     if (christmas) {
